@@ -1783,7 +1783,7 @@ function App() {
                     >
                       {hasCjk
                         ? "These models support English only. Please write your post in English."
-                        : "English only. Posts detected as non-English will not be published or included in charts. Language detection may miss short or mixed-language text."}
+                        : "The models are designed for English text. Results in other languages may be unreliable."}
                       <small>{text.length} / 2000</small>
                     </span>
                     <button

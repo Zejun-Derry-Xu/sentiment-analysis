@@ -124,16 +124,6 @@ Human reviews do not overwrite model outputs, alter official test labels, or tri
 
 Models use different tasks and test sets. Scores are uncalibrated model scores, not psychological measurements. Campus-domain text, sarcasm, context, and rare emotions can cause errors. English models do not reliably analyze Chinese.
 
-Post submission includes a local language check using `langid==1.1.6` and its
-embedded weights. Clearly non-Latin text and longer text confidently identified
-as non-English are rejected before saving or creating either inference job.
-The composer displays an English-only notice and retains the draft for editing.
-Rejected posts therefore do not enter dashboard charts. Short or ambiguous text
-and some mixed-language posts may pass; this is a heuristic, not a guarantee.
-Existing posts and their analyses are retained and are not retroactively filtered.
-Language-gate regression checks run without a database:
-`PYTHONPATH=backend pytest backend/unit_tests`.
-
 ## Official quality evaluation
 
 Emotion uses `google-research-datasets/go_emotions`, simplified/test, exactly **5,427** samples, revision `add492243ff905527e67aeb8b80c082af02207c3`, Apache-2.0. Keep all labels and samples. Report micro/macro-F1, every label's precision/recall/F1/support, and exact-match accuracy (the entire label set must match). No threshold selection on the test set.
