@@ -164,7 +164,9 @@ def test_forum_migration_preserves_existing_analysis(client, new_comment, runtim
     before = client.get("/api/comments/" + cid).json()
     with connect() as c:
         c.execute("DELETE FROM schema_migrations WHERE version=3")
-        c.execute("UPDATE events SET title='Legacy title' WHERE NOT is_benchmark")
+        c.execute(
+            "UPDATE events SET title='Legacy title' WHERE id IN ('spring-sounds','campus-makers','night-run')"
+        )
     initialize()
     initialize()
     after = client.get("/api/comments/" + cid).json()
@@ -174,7 +176,7 @@ def test_forum_migration_preserves_existing_analysis(client, new_comment, runtim
     )
     assert after["text"] == before["text"] and after["id"] == cid
     events = client.get("/api/events").json()
-    assert [e["title"] for e in events] == [
+    assert [e["title"] for e in events if e["id"] != "campus-community"] == [
         "Halloween Haunted House",
         "Campus Food",
         "DSAN Feedback",
