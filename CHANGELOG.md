@@ -1,5 +1,9 @@
 # Campus Forum changelog
 
+## 2026-11-29 — Editable emotion labels
+
+- Admins can fix the emotion labels on any post, and authors on their own posts, when the model gets them wrong. The edit replaces the model's labels in the post card, filters, and dashboard counts. The original model output is kept and shown for reference, and every edit stays in the post history. Official evaluations are unaffected.
+
 ## 2026-11-14 — Accounts, monitoring, and automatic topic summaries
 
 Application revision deployed to Jetstream2: [`295357f`](https://github.com/Zejun-Derry-Xu/sentiment-analysis/commit/295357f7c3415e6b9724d2b9f3d26941ccad9496).
