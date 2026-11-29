@@ -193,10 +193,38 @@ Do not use `down -v` unless explicitly intending to destroy persistent data. Kee
 
 The browser demo uses your administrator session. Set `LOAD_DEMO_ENABLED=false` and recreate the API to disable new runs. Standalone CLI benchmarks still use the separate `LOAD_DEMO_CODE` in the private environment.
 
-1. Sign in as admin and open **Performance Monitor**. Click **Run Load Demo**.
-2. The browser submits 100 fixed English posts with at most 16 outstanding requests. The server accepts one run at a time, with a two-minute submission window and cooldown. The run uses the same database insert and worker queues as forum posts.
+1. Sign in as admin and open **Performance Monitor**. Click **Run stress test (300 posts)**.
+2. The browser submits 300 fixed English posts with at most 32 outstanding requests. (The API still accepts 100 or 1,000 for scripts.) The server accepts one run at a time, with a two-minute submission window and a 20-second cooldown. The run uses the same database insert and worker queues as forum posts.
 3. Switch between **Database insert to both model results** and **HTTP submit (browser measured)**. Adjust the response-time limits on the logarithmic chart. Green means excellent, yellow means good, and red means above the tolerable limit. Click a bar to inspect that sample's event log and per-model queue and inference timings. Failed HTTP requests and timeouts are counted separately.
 4. Click **Clear Run**. The cleaner cancels queued work, waits for processing attempts to finish, then deletes the run's test posts, jobs, analyses and measurements. Ordinary posts and previous benchmark or evaluation reports are preserved.
+
+### Autoscaling classifier workers (optional)
+
+`compose.autoscale.yaml` lets the classifiers scale with the queue. Without it, nothing changes: one emotion worker, one sentiment model and one sentiment worker.
+
+- Compose creates `EMOTION_MAX` emotion workers and `SENTIMENT_MAX` sentiment model/worker pairs (default 4). Each replica gets 2 CPUs and 2 threads.
+- The `autoscaler` service checks the backlog every 2 seconds. It wants `ceil(waiting jobs / 20)` replicas per pool, between 1 and the maximum. It scales up at once and scales down one replica every 15 seconds, after the queue has been empty for 30 seconds.
+- Spare replicas are loaded once and then paused, so they use no CPU and resume in about a second. `AUTOSCALE_WARM=0` stops them instead; each scale-up is then a real cold start that waits for the model to load.
+- Replicas share the Postgres queue (`FOR UPDATE SKIP LOCKED`), so no extra queue is needed. The emotion worker that holds the advisory lock stays the primary: it is never paused and runs evaluations and benchmarks. Extra emotion replicas only take post jobs. Sentiment workers rotate requests across the active model replicas, and each result records which replica produced it.
+- A replica leaves rotation before it is paused, so no job is left half-done.
+- **Security:** the autoscaler mounts `/var/run/docker.sock` and runs as root in its container. This is root-equivalent on the host. It publishes no ports, and it only starts, pauses or stops the `worker`, `sentiment` and `sentiment-worker` containers of its own Compose project. The API only reads its tables.
+
+```bash
+# local, 8 GB laptop
+COMPOSE_FILE=compose.yaml:compose.autoscale.yaml EMOTION_MAX=2 SENTIMENT_MAX=2 docker compose up -d --build
+# Jetstream: append :compose.autoscale.yaml to COMPOSE_FILE in the private .env
+```
+
+**Without vs with autoscaling.** On Performance Monitor, turn **Autoscaling** off and click **Run stress test (300 posts)**. When it finishes, turn autoscaling on and run it again. **Compare runs** shows both runs side by side on one scale, with total time, p95 wait, the share of green, yellow and red posts, and peak replicas. Results are kept after **Clear Run**, so a rehearsed comparison can be shown without running it again. The same flow from a terminal:
+
+```bash
+python3 scripts/autoscale-demo.py --url https://<host> --baseline --clear
+python3 scripts/autoscale-demo.py --url https://<host> --clear
+```
+
+Local rehearsal (Apple M-series laptop, maximum 2 replicas each, 300 posts): without autoscaling, all results came back in 10.0 s, p95 8.3 s, and 99 posts were red. With autoscaling: 6.9 s, p95 5.5 s, 0 red, 0 failures. Jetstream uses up to 4 replicas and has slower CPUs, so its numbers will differ.
+
+To turn it off, remove `compose.autoscale.yaml` from `COMPOSE_FILE` and run `docker compose up -d --remove-orphans`. Migration 8 only adds tables and columns.
 
 Back up PostgreSQL before upgrading an existing deployment. The account migration ends anonymous sessions and preserves their posts and model outputs. The load-run migration adds isolated test records.
 

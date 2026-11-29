@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
+import { AutoscalePanel, CompareRuns } from "./AutoscalePanel";
 
 const ENDPOINT = "/api/admin/load-runs";
 const SAMPLE_COUNT = 100;
+const SURGE_COUNT = 300;
 const CONCURRENCY = 16;
+const SURGE_CONCURRENCY = 32;
 
 type Attempt = {
   status: string;
@@ -29,6 +32,9 @@ type Run = {
   created_at: string;
   expires_at: string;
   phase: "open" | "clearing" | "cleared";
+  size?: number;
+  mode?: "baseline" | "autoscale";
+  summary?: unknown;
 };
 type Report = Run & { samples: Sample[]; target: number };
 type Measurement = {
@@ -401,7 +407,7 @@ export function PerformanceMonitor() {
     };
   }, [selected]);
 
-  async function start() {
+  async function start(size = SURGE_COUNT) {
     if (sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
@@ -411,6 +417,8 @@ export function PerformanceMonitor() {
     try {
       const run = await request<Run>("", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ size }),
         signal: controller.signal,
       });
       select(run.id);
@@ -418,7 +426,7 @@ export function PerformanceMonitor() {
       let next = 1;
       const measurements: Measurement[] = [];
       async function send() {
-        while (next <= SAMPLE_COUNT && !controller.signal.aborted) {
+        while (next <= size && !controller.signal.aborted) {
           const n = next++;
           const started = performance.now();
           let failure: Sample["submit_error"] = null;
@@ -443,7 +451,12 @@ export function PerformanceMonitor() {
           });
         }
       }
-      await Promise.all(Array.from({ length: CONCURRENCY }, send));
+      await Promise.all(
+        Array.from(
+          { length: size > SAMPLE_COUNT ? SURGE_CONCURRENCY : CONCURRENCY },
+          send,
+        ),
+      );
       if (!controller.signal.aborted)
         await request(`/${run.id}/measurements`, {
           method: "PUT",
@@ -503,10 +516,9 @@ export function PerformanceMonitor() {
     (cooldownUntil !== null && stamp(cooldownUntil) > Date.now());
   return (
     <>
-      <h2>Post analysis load test</h2>
+      <h2>Stress test</h2>
       <p>
-        Send 100 test posts with up to 16 concurrent submissions. Follow the
-        queue through the emotion and sentiment classifiers.
+        Send 300 test posts at once and watch how fast both models answer.
       </p>
       <section
         className="distribution-panel monitor-controls"
@@ -515,9 +527,9 @@ export function PerformanceMonitor() {
         <button
           className="primary"
           disabled={!enabled || sending || cooling}
-          onClick={() => void start()}
+          onClick={() => void start(SURGE_COUNT)}
         >
-          {sending ? "Submitting…" : "Run Load Demo"}
+          {sending ? "Submitting…" : `Run stress test (${SURGE_COUNT} posts)`}
         </button>
         <button
           className="text-button"
@@ -531,10 +543,10 @@ export function PerformanceMonitor() {
           Clear Run
         </button>
         {!enabled && (
-          <p className="muted">Load demo is disabled on this deployment.</p>
+          <p className="muted">Stress test is disabled on this deployment.</p>
         )}
         {cooling && !sending && (
-          <p className="muted">One run at a time · Two-minute cooldown</p>
+          <p className="muted">One run at a time · Short cooldown between runs</p>
         )}
         {error && (
           <p className="error" role="alert">
@@ -557,6 +569,8 @@ export function PerformanceMonitor() {
               {runs.map((run) => (
                 <option key={run.id} value={run.id}>
                   {new Date(run.created_at).toLocaleString()} ·{" "}
+                  {run.size ?? SAMPLE_COUNT} posts
+                  {run.mode === "autoscale" ? " · autoscaling" : ""} ·{" "}
                   {run.id.slice(0, 8)}
                 </option>
               ))}
@@ -564,6 +578,14 @@ export function PerformanceMonitor() {
           </label>
         )}
       </section>
+      <AutoscalePanel />
+      <CompareRuns
+        refreshKey={
+          runs.map((r) => r.id + r.phase).join() +
+          (current?.phase ?? "") +
+          done.length
+        }
+      />
       {current?.phase === "clearing" && (
         <p role="status">
           Clearing test data. Waiting for in-flight inference to finish…

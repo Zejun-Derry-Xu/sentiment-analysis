@@ -3,18 +3,38 @@
 import asyncio
 import logging
 import os
+import math
 import secrets
 from datetime import datetime, timezone
 from time import perf_counter
+from typing import Literal
 from uuid import UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .db import transaction
 
 log = logging.getLogger(__name__)
-SIZE = 100
+SIZE = 100  # default run size; surge runs may use 300 or 1000
+MAX_SIZE = 1000
+COOLDOWN_SECONDS = 20
+EXCELLENT_MS, TOLERABLE_MS = 2500, 6000
+BARS = 100
+COMPLETION_SQL = """
+    SELECT s.sample,c.id AS comment_id,c.status AS emotion_status,c.sentiment_status,
+        CASE WHEN e.finished IS NOT NULL AND t.finished IS NOT NULL THEN
+         EXTRACT(EPOCH FROM (GREATEST(e.finished,t.finished)-c.created_at))*1000
+        END::double precision AS completion_ms,
+        GREATEST(e.finished,t.finished) AS finished_at
+    FROM load_samples s LEFT JOIN comments c ON c.id=s.comment_id
+    LEFT JOIN LATERAL (SELECT max(finished_at) FILTER(WHERE status='completed') AS finished
+        FROM analyses WHERE comment_id=c.id) e ON true
+    LEFT JOIN LATERAL (SELECT max(finished_at) FILTER(WHERE status='completed') AS finished
+        FROM sentiment_analyses WHERE comment_id=c.id) t ON true
+    WHERE s.run_id=%s ORDER BY s.sample
+"""
 TEXTS = (
     "The performances were wonderful! Thank you for organizing the campus concert.",
     "I was disappointed by the long line, but the student actors were amazing.",
@@ -40,10 +60,98 @@ def require_demo_enabled():
         raise HTTPException(503, "Load demo is disabled on this deployment.")
 
 
+def percentile(values, q):
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(q * len(ordered)) - 1)]
+
+
+def summarize(run, rows, samples):
+    """Condense a finished run into what the comparison view needs.
+
+    Bars follow submission order; each bar is one group of consecutive posts
+    (at most BARS bars) and shows that group's p95 completion time.
+    """
+    times = [r["completion_ms"] for r in rows]
+    done = [t for t in times if t is not None]
+    finished = [r["finished_at"] for r in rows if r["finished_at"]]
+    per = max(1, math.ceil(len(times) / BARS))
+    bars = []
+    for i in range(0, len(times), per):
+        group = [t for t in times[i : i + per] if t is not None]
+        bars.append(
+            {"first": i + 1, "last": min(i + per, len(times)), "ms": percentile(group, 0.95)}
+        )
+    end = max(finished) if finished else run["created_at"]
+    timeline = [
+        {
+            "t": (x["at"] - run["created_at"]).total_seconds(),
+            **{
+                pool: {k: v[k] for k in ("running", "backlog")}
+                for pool, v in x["pools"].items()
+            },
+        }
+        for x in samples
+    ]
+    return {
+        "size": run["size"],
+        "mode": run["mode"],
+        "completed": len(done),
+        "failed": len(times) - len(done),
+        "wall_s": (end - run["created_at"]).total_seconds(),
+        "p50_ms": percentile(done, 0.5),
+        "p95_ms": percentile(done, 0.95),
+        "colors": {
+            "green": sum(t <= EXCELLENT_MS for t in done),
+            "yellow": sum(EXCELLENT_MS < t <= TOLERABLE_MS for t in done),
+            "red": sum(t > TOLERABLE_MS for t in done),
+        },
+        "peak": {
+            pool: max((x[pool]["running"] for x in timeline if pool in x), default=1)
+            for pool in ("emotion", "sentiment")
+        },
+        "bars": bars,
+        "timeline": timeline,
+    }
+
+
+def store_summary(c, run):
+    rows = c.execute(COMPLETION_SQL, (run["id"],)).fetchall()
+    finished = [r["finished_at"] for r in rows if r["finished_at"]]
+    end = max(finished) if finished else run["created_at"]
+    samples = c.execute(
+        "SELECT at,pools FROM autoscale_samples WHERE at BETWEEN %s AND %s ORDER BY at",
+        (run["created_at"], end),
+    ).fetchall()
+    c.execute(
+        "UPDATE load_runs SET summary=%s WHERE id=%s",
+        (Jsonb(summarize(run, rows, samples)), run["id"]),
+    )
+
+
+def finalize_runs():
+    """Store a summary once every post in a run has both results (or the run is over)."""
+    with transaction() as c:
+        runs = c.execute("""
+            SELECT * FROM load_runs r WHERE summary IS NULL AND phase<>'cleared'
+            AND EXISTS (SELECT 1 FROM load_samples s WHERE s.run_id=r.id AND s.comment_id IS NOT NULL)
+            AND NOT EXISTS (
+                SELECT 1 FROM comments c WHERE c.load_run_id=r.id AND
+                (c.status IN ('pending','processing') OR c.sentiment_status IN ('pending','processing')))
+            AND ((SELECT count(*) FROM load_samples s WHERE s.run_id=r.id AND s.comment_id IS NOT NULL)>=r.size
+                 OR r.expires_at<=clock_timestamp() OR r.phase='clearing')
+            FOR UPDATE SKIP LOCKED
+        """).fetchall()
+        for run in runs:
+            store_summary(c, run)
+    return len(runs)
+
+
 def clear_pending_runs():
     with transaction() as c:
         runs = c.execute(
-            "SELECT id FROM load_runs WHERE phase='clearing' FOR UPDATE SKIP LOCKED"
+            "SELECT * FROM load_runs WHERE phase='clearing' FOR UPDATE SKIP LOCKED"
         ).fetchall()
         for run in runs:
             params = (run["id"],)
@@ -68,6 +176,11 @@ def clear_pending_runs():
             )
             if active:
                 continue
+            if run["summary"] is None and c.execute(
+                "SELECT 1 FROM load_samples WHERE run_id=%s AND comment_id IS NOT NULL LIMIT 1",
+                params,
+            ).fetchone():
+                store_summary(c, run)  # keep the result after the posts are deleted
             for table in (
                 "load_samples",
                 "analyses",
@@ -93,13 +206,25 @@ async def cleanup_loop():
     while True:
         await asyncio.sleep(2)
         try:
+            await asyncio.to_thread(finalize_runs)
             await asyncio.to_thread(clear_pending_runs)
         except Exception:
             log.exception("load_demo_cleanup_failed")
 
 
+class StartRun(BaseModel):
+    size: Literal[100, 300, 1000] = SIZE
+
+
+def current_mode(c):
+    row = c.execute(
+        "SELECT enabled FROM autoscale_settings WHERE heartbeat > now()-interval '15 seconds'"
+    ).fetchone()
+    return "autoscale" if row and row["enabled"] else "baseline"
+
+
 class HttpSample(BaseModel):
-    sample: int = Field(ge=1, le=SIZE)
+    sample: int = Field(ge=1, le=MAX_SIZE)
     http_ms: float = Field(ge=0, le=120_000)
     error: str | None = Field(default=None, pattern="^(timeout|request_failed)$")
 
@@ -113,39 +238,56 @@ def routes(admin_user, save_comment):
     def list_runs():
         with transaction() as c:
             runs = c.execute("""
-                SELECT id,created_at,expires_at,phase FROM load_runs
+                SELECT id,created_at,expires_at,phase,size,mode FROM load_runs
                 WHERE phase<>'cleared' ORDER BY created_at DESC LIMIT 20
             """).fetchall()
-            cooldown = c.execute("""
-                SELECT max(created_at + interval '2 minutes') AS until FROM load_runs
-                WHERE created_at > clock_timestamp()-interval '2 minutes'
-            """).fetchone()["until"]
+            cooldown = c.execute(
+                """
+                SELECT max(created_at + make_interval(secs => %s)) AS until FROM load_runs
+                WHERE created_at > clock_timestamp()-make_interval(secs => %s)
+            """,
+                (COOLDOWN_SECONDS, COOLDOWN_SECONDS),
+            ).fetchone()["until"]
         return {"enabled": demo_enabled(), "cooldown_until": cooldown, "runs": runs}
 
+    @router.get("/summaries")
+    def summaries():
+        """Finished runs kept for the comparison view, including cleared ones."""
+        with transaction() as c:
+            return c.execute("""
+                SELECT id,created_at,size,mode,phase,summary FROM load_runs
+                WHERE summary IS NOT NULL ORDER BY created_at DESC LIMIT 40
+            """).fetchall()
+
     @router.post("", status_code=201)
-    def start():
+    def start(body: StartRun | None = None):
+        size = (body or StartRun()).size
         require_demo_enabled()
         with transaction() as c:
             c.execute("SELECT pg_advisory_xact_lock(715805)")
-            if c.execute("""
+            if c.execute(
+                """
                 SELECT 1 FROM load_runs r WHERE
-                    r.created_at > clock_timestamp()-interval '2 minutes'
+                    r.created_at > clock_timestamp()-make_interval(secs => %s)
                     OR r.phase='clearing'
                     OR (r.phase='open' AND EXISTS (
                         SELECT 1 FROM comments c WHERE c.load_run_id=r.id AND
                         (c.status IN ('pending','processing') OR c.sentiment_status IN ('pending','processing'))
                     ))
                 LIMIT 1
-            """).fetchone():
+            """,
+                (COOLDOWN_SECONDS,),
+            ).fetchone():
                 raise HTTPException(
                     409,
-                    "A run is active or cooling down. Wait two minutes before starting another.",
+                    "A run is still active or just finished. Wait a few seconds before starting another.",
                 )
             c.execute(
-                "DELETE FROM load_runs WHERE phase='cleared' AND cleared_at < now()-interval '1 day'"
+                "DELETE FROM load_runs WHERE phase='cleared' AND summary IS NULL AND cleared_at < now()-interval '1 day'"
             )
             return c.execute(
-                "INSERT INTO load_runs(id) VALUES (%s) RETURNING *", (uuid4(),)
+                "INSERT INTO load_runs(id,size,mode) VALUES (%s,%s,%s) RETURNING *",
+                (uuid4(), size, current_mode(c)),
             ).fetchone()
 
     def get_run(c, run_id, lock=""):
@@ -163,11 +305,13 @@ def routes(admin_user, save_comment):
         user=Depends(admin_user),
     ):
         require_demo_enabled()
-        if not 1 <= sample <= SIZE:
-            raise HTTPException(422, "Sample must be between 1 and 100.")
         started = perf_counter()
         with transaction() as c:
             run = get_run(c, run_id, lock=" FOR SHARE")
+            if not 1 <= sample <= run["size"]:
+                raise HTTPException(
+                    422, f"Sample must be between 1 and {run['size']}."
+                )
             if run["phase"] != "open" or run["expires_at"] <= datetime.now(
                 timezone.utc
             ):
@@ -209,10 +353,12 @@ def routes(admin_user, save_comment):
         samples: list[HttpSample],
     ):
         require_demo_enabled()
-        if len(samples) > SIZE:
-            raise HTTPException(422, "Too many measurements.")
         with transaction() as c:
             run = get_run(c, run_id, lock=" FOR SHARE")
+            if len(samples) > run["size"] or any(
+                item.sample > run["size"] for item in samples
+            ):
+                raise HTTPException(422, "Too many measurements.")
             if run["phase"] != "open" or run["expires_at"] <= datetime.now(
                 timezone.utc
             ):
@@ -255,7 +401,7 @@ def routes(admin_user, save_comment):
             """,
                 (run_id,),
             ).fetchall()
-        return {**run, "samples": rows, "target": SIZE}
+        return {**run, "samples": rows, "target": run["size"]}
 
     @router.delete("/{run_id}", status_code=202)
     def clear(run_id: UUID):

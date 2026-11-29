@@ -1,5 +1,12 @@
 # Campus Forum changelog
 
+## 2026-11-29 — Autoscaling classifier workers (optional)
+
+- Add `compose.autoscale.yaml` and an `autoscaler` service. They add or remove emotion workers and sentiment model/worker pairs as the queue grows and shrinks. Spare replicas wait paused, already loaded. The base Compose setup is unchanged.
+- Worker replicas share the Postgres queue. The lock-holding emotion worker stays primary for evaluations and benchmarks. Sentiment workers rotate across the active model replicas and skip any that cannot be reached, without using up a job's retries.
+- Performance Monitor: an Autoscaling panel shows replicas and backlog over time, and a 300-post surge test. **Compare runs** shows a saved run without autoscaling next to one with it. Saved results survive Clear Run. Load-run cooldown drops from two minutes to 20 seconds.
+- Add `scripts/autoscale-demo.py` to run the surge from a terminal. Migration 8 only adds tables and columns.
+
 ## 2026-11-29 — Editable emotion labels
 
 - Admins can fix the emotion labels on any post, and authors on their own posts, when the model gets them wrong. The edit replaces the model's labels in the post card, filters, and dashboard counts. The original model output is kept and shown for reference, and every edit stays in the post history. Official evaluations are unaffected.
