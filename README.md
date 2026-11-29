@@ -6,7 +6,7 @@ An English campus discussion forum with two independent CPU classifiers: multi-l
 
 ## Product
 
-Three discussion boards: **Halloween Haunted House**, **Campus Food**, and **DSAN Feedback**.
+Four discussion boards: **Campus**, **Halloween Haunted House**, **Campus Food**, and **DSAN Feedback**.
 
 Register a username and password or sign in with a provisioned demo account. Browse topics, publish English posts, and check **My Posts**. The same account retains its history after signing in again, including from another browser. Admins have **Admin Dashboard** and **Performance Monitor** links in the header.
 

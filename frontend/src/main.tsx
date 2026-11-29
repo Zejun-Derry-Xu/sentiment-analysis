@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import { TopicSummary } from "./TopicSummary";
 import { MonitorPage } from "./MonitorPage";
+import { HoyaWall, type WallCategory } from "./HoyaWall";
 
 type User = { id: string; username: string; role: "admin" | "student" };
 type Event = {
@@ -717,6 +718,7 @@ function App() {
     [checking, setChecking] = useState(true),
     [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
+    [showPassword, setShowPassword] = useState(false),
     [registering, setRegistering] = useState(false),
     [loginBusy, setLoginBusy] = useState(false);
   const [route, setRoute] = useState(readRoute);
@@ -729,6 +731,10 @@ function App() {
   const selected = events.find((e) => e.id === route.topic);
   const draftStorageKey =
     user && route.topic ? `campus-draft:${user.id}:${route.topic}` : "";
+  const [wallCategory, setWallCategory] = useState<WallCategory>("All");
+  const [flyerForm, setFlyerForm] = useState(false);
+  const flyerDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (flyerForm) flyerDialog.current?.showModal(); }, [flyerForm]);
   const [topicForm, setTopicForm] = useState(false);
   const [topicTitle, setTopicTitle] = useState("");
   const [topicDescription, setTopicDescription] = useState("");
@@ -752,6 +758,7 @@ function App() {
     [before, setBefore] = useState("");
   const [text, setText] = useState(""),
     [sending, setSending] = useState(false),
+    [postError, setPostError] = useState(""),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [revision, setRevision] = useState(0),
@@ -910,6 +917,7 @@ function App() {
   }, [notice]);
   function resetNavigation() {
     setError("");
+    setPostError("");
     setNotes([]);
     setTotal(0);
     setFilterEvent("");
@@ -938,6 +946,21 @@ function App() {
   }
   async function login(e: React.FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    if (!form.checkValidity()) {
+      const invalid = form.querySelector<HTMLInputElement>("input:invalid");
+      setError(
+        invalid
+          ? `${invalid.labels?.[0]?.textContent}: ${invalid.validationMessage}`
+          : "Check your username and password.",
+      );
+      invalid?.focus();
+      return;
+    }
+    if (!username.trim()) {
+      setError("Enter a username with visible text.");
+      return;
+    }
     setLoginBusy(true);
     setError("");
     try {
@@ -948,6 +971,7 @@ function App() {
         }),
       );
       setPassword("");
+      setShowPassword(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -972,14 +996,18 @@ function App() {
     e.preventDefault();
     if (!selected || sending || !hasVisibleText(text) || hasCjk) return;
     setSending(true);
+    setPostError("");
     const submittedKey = draftKey.current;
-    if (
-      await act("/api/comments", "POST", {
-        event_id: selected.id,
-        text,
-        idempotency_key: draftKey.current,
-      })
-    ) {
+    try {
+      await api("/api/comments", {
+        method: "POST",
+        body: JSON.stringify({
+          event_id: selected.id,
+          text,
+          idempotency_key: submittedKey,
+        }),
+      });
+      setRevision((x) => x + 1);
       if (loadDraft(draftStorageKey) === text) saveDraft(draftStorageKey, "");
       if (draftKey.current === submittedKey) {
         setText("");
@@ -987,10 +1015,14 @@ function App() {
       }
       setNotice("Post saved. Both analyses are queued.");
       setPage(1);
+    } catch (e) {
+      setPostError((e as Error).message);
+    } finally {
+      setSending(false);
     }
-    setSending(false);
   }
   function editText(value: string) {
+    setPostError("");
     saveDraft(draftStorageKey, value);
     setText(value);
     draftKey.current = uuid();
@@ -1005,6 +1037,8 @@ function App() {
       })
     ) {
       setTopicForm(false);
+      setFlyerForm(false);
+      flyerDialog.current?.close();
       setTopicTitle("");
       setTopicDescription("");
       setNotice("Topic published.");
@@ -1282,7 +1316,7 @@ function App() {
     return (
       <div className="loading">
         <Mark />
-        <p>Opening Campus Forum…</p>
+        <p>Opening The Hoya Wall…</p>
       </div>
     );
   if (!user)
@@ -1291,44 +1325,31 @@ function App() {
         <section className="welcome-art">
           <div className="wordmark">
             <Mark />
-            <span>CAMPUS FORUM</span>
+            <span>THE HOYA<br />WALL</span>
           </div>
           <div className="welcome-copy">
-            <span className="eyebrow">LISTEN TO YOUR CAMPUS</span>
             <h1>
-              Your voice,
+              Hoyas leading the Georgetown community.
               <br />
-              your campus<span>.</span>
+              Let our words make a difference.
             </h1>
             <p>
-              Share what campus life feels like,
-              <br />
-              one conversation at a time.
+              Find free food, campus plans, and your next academic adventure—all on one wall.
             </p>
           </div>
-          <div className="welcome-decoration">
-            <div className="floating-note one">
-              <span>HALLOWEEN NIGHT</span>
-              <p>
-                “The haunted house was incredible.
-                <br />I loved every spooky moment!”
-              </p>
-              <small>joy · admiration · love</small>
-            </div>
-            <div className="floating-note two">
-              <span>A LITTLE FEEDBACK GOES A LONG WAY</span>
-              <div className="sound-bars">▂ ▅ ▃ █ ▆ ▃ ▅ ▂</div>
-            </div>
-          </div>
-          <span className="welcome-bottom">A SMALL CAMPUS. A LOT TO SAY.</span>
         </section>
         <section className="login-panel">
           <span className="edition">DML COURSE PROJECT / 01</span>
-          <form onSubmit={login}>
-            <span className="eyebrow">WELCOME IN</span>
+          <form
+            onSubmit={login}
+            noValidate
+            aria-describedby={error ? "login-error" : undefined}
+          >
             <h2>Join the conversation.</h2>
             <p className="muted">
-              Sign in with your account to keep your post history.
+              {registering
+                ? "Create your own account. Sign in again to return to your posts."
+                : "Sign in with your account to keep your post history."}
             </p>
             <label htmlFor="username">Username</label>
             <input
@@ -1341,18 +1362,30 @@ function App() {
               autoComplete="username"
             />
             <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              required
-              maxLength={128}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={registering ? "new-password" : "current-password"}
-            />
+            <div className="password-field">
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                required
+                maxLength={128}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={registering ? "new-password" : "current-password"}
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-controls="password"
+                aria-label="Show password"
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
             <button
               className="primary"
-              disabled={loginBusy || !username.trim() || !password}
+              disabled={loginBusy}
             >
               {loginBusy
                 ? "Please wait…"
@@ -1367,23 +1400,17 @@ function App() {
               disabled={loginBusy}
               onClick={() => {
                 setRegistering(!registering);
+                setShowPassword(false);
                 setError("");
               }}
             >
               {registering ? "Back to sign in" : "Register a new account"}
             </button>
             {error && (
-              <p className="error" role="alert">
+              <p id="login-error" className="error" role="alert">
                 {error}
               </p>
             )}
-            <div className="demo-notice">
-              <strong>Course demo</strong>
-              <p>
-                Shared demo accounts share the same post history. Register your
-                own account to keep your history separate.
-              </p>
-            </div>
             <p className="fineprint muted">
               English posts only. Models analyze text, not mental health. No
               automatic moderation.
@@ -1398,6 +1425,7 @@ function App() {
   return (
     <>
       <header className="header">
+        <div className="header-top">
         <a
           className="wordmark"
           href="#"
@@ -1406,35 +1434,14 @@ function App() {
             navigate("events");
           }}
         >
-          <Mark small />
-          <span>
-            CAMPUS
-            <br />
-            <b>FORUM</b>
-          </span>
+          <span>THE HOYA WALL</span>
         </a>
-        <nav aria-label="Main navigation">
-          {(
-            [
-              ["events", "Forum"],
-              ["mine", "My Posts"],
-              ["evaluation", "Evaluation"],
-            ] as [View, string][]
-          ).map(([v, t]) => (
-            <button
-              key={v}
-              className={
-                view === v || (view === "event" && v === "events")
-                  ? "active"
-                  : ""
-              }
-              onClick={() => navigate(v)}
-            >
-              {t}
-            </button>
-          ))}
-        </nav>
+        <div className="header-actions">
+          <button className="header-post" onClick={() => setFlyerForm(true)}>Post a flyer +</button>
+          <details className="account-menu">
+            <summary aria-label="Account menu">{Array.from(user.username)[0]?.toUpperCase()}</summary>
         <div className="user">
+          <button className="text-button" onClick={() => navigate("mine")}>My Posts</button>
           {admin && (
             <button className="admin-switch" onClick={() => navigate("board")}>
               Admin Dashboard
@@ -1445,10 +1452,6 @@ function App() {
               Performance Monitor
             </button>
           )}
-          <span className="avatar">
-            {user.username.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="user-name">{user.username}</span>
           <button
             title="Sign back in to recover your post history."
             className="text-button"
@@ -1464,19 +1467,15 @@ function App() {
           >
             Sign out
           </button>
+        </div></details>
         </div>
+        </div>
+        <nav aria-label="Main navigation">
+          {([['Campus', 'Campus'], ['Free Food', 'Free Food Radar'], ['Activities', 'Activities'], ['Academics', 'Academics']] as [WallCategory, string][]).map(([c, title]) => <button key={c} className={view === 'events' && wallCategory === c ? 'active' : ''} onClick={() => { setWallCategory(c); navigate('events'); setTimeout(() => document.getElementById('forum-boards')?.scrollIntoView({ behavior: 'smooth' }), 0); }}>{title}</button>)}
+          <button className={"nav-evaluation" + (view === "evaluation" ? " active" : "")} onClick={() => navigate('evaluation')}>Evaluation</button>
+        </nav>
       </header>
-      <div className="demo-banner">
-        <span>
-          <i />
-          Course demo · Posts are visible to signed-in users
-        </span>
-        <span>
-          English text analysis only <span className="banner-divider">/</span>{" "}
-          Not a mental-health or moderation decision
-        </span>
-      </div>
-      <main className="container">
+      <main className={"container" + (view === "events" ? " wall-container" : "")}>
         {error && (
           <div className="error global-error" role="alert">
             {error}
@@ -1495,119 +1494,16 @@ function App() {
             </button>
           </div>
         ) : view === "events" ? (
-          <>
-            <section className="hero">
-              <div>
-                <span className="eyebrow">YOUR CAMPUS, IN YOUR WORDS</span>
-                <h1>
-                  Your campus.
-                  <br />
-                  Your conversation<span>.</span>
-                </h1>
-                <p>
-                  Talk about Halloween, campus food, and DSAN.
-                  <br />
-                  Share an experience. Ask a question. Start something better.
-                </p>
-                <button
-                  className="secondary"
-                  onClick={() =>
-                    document
-                      .getElementById("forum-boards")
-                      ?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  Explore the boards <span>↗</span>
-                </button>
-              </div>
-              <div className="hero-art" aria-hidden="true">
-                <div className="orbit orbit-one" />
-                <div className="orbit orbit-two" />
-                <div className="orbit-center">
-                  <Mark />
-                  <span>
-                    GOOD VIBES.
-                    <br />
-                    HONEST FEEDBACK.
-                  </span>
-                </div>
-                <span className="orbit-label ol1">curiosity</span>
-                <span className="orbit-label ol2">excitement</span>
-                <span className="orbit-label ol3">gratitude</span>
-                <span className="art-spark">✳</span>
-              </div>
-            </section>
-            <div className="section-title">
-              <div>
-                <span className="eyebrow">WHAT'S HAPPENING</span>
-                <h2>Find your conversation</h2>
-              </div>
-              <span className="muted">03 demo boards · Real analysis</span>
-            </div>
-            <div
-              className="event-grid"
-              id="forum-boards"
-              aria-label="Forum boards"
-            >
-              {events.map((e, i) => (
-                <button
-                  className="event-card"
-                  key={e.id}
-                  onClick={() => navigate("event", e.id)}
-                >
-                  <div className={"event-art art-" + (i % 3)}>
-                    <span className="event-number">0{i + 1}</span>
-                    <span className="event-date">DISCUSS</span>
-                    <div className="event-shape" />
-                    <span className="event-art-title">
-                      {(
-                        {
-                          "spring-sounds": "AFTER\nDARK.",
-                          "campus-makers": "CAMPUS\nBITES.",
-                          "night-run": "DSAN\nVOICE.",
-                        } as Record<string, string>
-                      )[e.id] || "CAMPUS\nTOPIC."}
-                    </span>
-                  </div>
-                  <div className="event-info">
-                    <span className="eyebrow">{e.category}</span>
-                    <h3>{e.title}</h3>
-                    <p>{e.description}</p>
-                    <div className="event-meta">
-                      <span>{e.location}</span>
-                      <span>
-                        {e.comment_count} posts <b>↗</b>
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <section className="principles">
-              <span className="eyebrow">A NOTE ON EMOTION</span>
-              <h3>A little context goes a long way.</h3>
-              <p>
-                Models identify emotions expressed in English text, not a
-                person’s inner state. Multiple emotions may appear together, and
-                no label may exceed the threshold.
-              </p>
-            </section>
-          </>
+          <HoyaWall boards={events} category={wallCategory} setCategory={setWallCategory} onDiscuss={id => navigate("event", id)} />
         ) : view === "evaluation" ? (
           <>
             <div className="page-heading">
-              <span className="eyebrow">MEASURE, DON'T GUESS</span>
-              <h1>Results you can inspect.</h1>
-              <p>
-                Emotion scores come from the GoEmotions test split. Sentiment
-                scores come from the TweetEval sentiment test split. Forum posts
-                and human reviews are excluded from these scores.
-              </p>
-              <p className="fineprint muted">
-                Emotion and sentiment use different official datasets and tasks.
-                Their scores are not directly comparable; live forum
-                distributions are not accuracy measurements.
-              </p>
+              <span className="eyebrow">BEHIND THE WALL</span>
+              <h1>How our models perform.</h1>
+              <div className="evaluation-intro">
+                <p>See how our emotion and sentiment models perform on benchmark test sets.</p>
+                <p className="fineprint muted">Emotion: GoEmotions · Sentiment: TweetEval. These benchmarks use different tasks, so scores are not directly comparable. Forum posts and human reviews are excluded; live post distributions do not measure accuracy.</p>
+              </div>
             </div>
             <SentimentEvaluationReport report={sentimentEvaluation} />
             <div className="section-title emotion-evaluation-heading">
@@ -1884,6 +1780,10 @@ function App() {
                   </div>
                   <textarea
                     aria-label="English post"
+                    aria-describedby={
+                      postError ? "post-language-help post-error" : "post-language-help"
+                    }
+                    aria-invalid={Boolean(postError)}
                     value={text}
                     onChange={(e) => editText(e.target.value)}
                     maxLength={2000}
@@ -1892,7 +1792,10 @@ function App() {
                     rows={4}
                   />
                   <div className="composer-bottom">
-                    <span className={hasCjk ? "language-warning" : "muted"}>
+                    <span
+                      id="post-language-help"
+                      className={hasCjk ? "language-warning" : "muted"}
+                    >
                       {hasCjk
                         ? "These models support English only. Please write your post in English."
                         : "The models are designed for English text. Results in other languages may be unreliable."}
@@ -1905,6 +1808,11 @@ function App() {
                       {sending ? "Saving…" : "Publish post"} <span>↗</span>
                     </button>
                   </div>
+                  {postError && (
+                    <p id="post-error" className="language-warning" role="alert">
+                      {postError}
+                    </p>
+                  )}
                   <div className="examples">
                     <span>Try a prompt:</span>
                     {(postExamples[selected.id] || []).map((s) => (
@@ -2294,7 +2202,7 @@ function App() {
       <footer className="footer">
         <div>
           <Mark small />
-          <span>CAMPUS FORUM</span>
+          <span>THE HOYA WALL</span>
         </div>
         <span className={"worker-state " + (ready ? "online" : "")}>
           <i />
@@ -2302,6 +2210,17 @@ function App() {
         </span>
         <span className="muted">DML · PUBLIC DEMO · 2026</span>
       </footer>
+      <dialog ref={flyerDialog} className="wall-dialog" onClose={() => setFlyerForm(false)} aria-labelledby="post-flyer-title" onClick={e => { if (e.target === e.currentTarget && !creatingTopic) flyerDialog.current?.close(); }}>
+        <button className="wall-dialog-close" disabled={creatingTopic} aria-label="Close post flyer" onClick={() => flyerDialog.current?.close()}>×</button>
+        <span className="wall-kicker">MAKE A LITTLE CAMPUS NOISE</span><h2 id="post-flyer-title">Post a flyer.</h2>
+        {admin ? <form className="topic-create" onSubmit={createTopic}>
+          <p>Start a community discussion. Include verified dates, location, conditions, and your source in the description.</p>
+          <label htmlFor="flyer-title">Title</label><input id="flyer-title" value={topicTitle} maxLength={80} required onChange={e => setTopicTitle(e.target.value)} />
+          <label htmlFor="flyer-description">Description & details</label><textarea id="flyer-description" value={topicDescription} rows={5} maxLength={500} required onChange={e => setTopicDescription(e.target.value)} />
+          {error && <p role="alert">{error}</p>}
+          <button className="wall-button" disabled={creatingTopic}>{creatingTopic ? 'Posting…' : 'Post a flyer +'}</button>
+        </form> : <><p>New flyers are posted by campus admins in this course demo. Have a tip or a question? Share it in an existing discussion.</p><button className="wall-button" onClick={() => { flyerDialog.current?.close(); navigate('events'); setTimeout(() => document.getElementById('forum-boards')?.scrollIntoView({ behavior: 'smooth' }), 0); }}>Find a discussion ↗</button></>}
+      </dialog>
       {notice && (
         <div className="toast" role="status">
           ✓ {notice}
