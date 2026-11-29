@@ -518,9 +518,7 @@ export function PerformanceMonitor() {
     <>
       <h2>Post analysis load test</h2>
       <p>
-        Send 100 test posts with up to 16 concurrent submissions, or a
-        300-post surge to see autoscaling. Follow the queue through the emotion
-        and sentiment classifiers.
+        Send test posts and watch how fast both models answer.
       </p>
       <section
         className="distribution-panel monitor-controls"

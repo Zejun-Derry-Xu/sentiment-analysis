@@ -2633,3 +2633,8 @@ td b {
 .compare-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .compare-table th, .compare-table td { padding: .35rem .5rem; border-bottom: 1px solid var(--line); text-align: right; }
 .compare-table th[scope="row"], .compare-table thead th:first-child { text-align: left; font-weight: 500; }
+.autoscale-head { display: flex; align-items: center; gap: 1rem; }
+.autoscale-head h2 { margin: 0; }
+.autoscale-head button { min-width: 5rem; }
+.compare-table, .compare-table th, .compare-table td { font-size: 1.05rem; background: none; }
+.compare-table td { font-weight: 600; color: var(--ink); }
