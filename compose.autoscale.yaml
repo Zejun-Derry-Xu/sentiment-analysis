@@ -35,6 +35,8 @@ services:
       AUTOSCALE_STEP_SECONDS: ${AUTOSCALE_STEP_SECONDS:-15}
     # Docker socket = root on this host. No published ports; the code only touches
     # worker, sentiment and sentiment-worker containers of this Compose project.
+    # Runs as root only to open the socket; the app image otherwise runs unprivileged.
+    user: root
     volumes: [/var/run/docker.sock:/var/run/docker.sock]
     depends_on:
       migrate: { condition: service_completed_successfully }
