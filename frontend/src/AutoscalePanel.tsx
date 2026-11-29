@@ -207,7 +207,7 @@ export function CompareRuns({ refreshKey }: { refreshKey: string }) {
     return (
       <section className="distribution-panel" aria-label="Compare runs">
         <h2>Without vs with autoscaling</h2>
-        <p className="muted">Run one surge test with autoscaling OFF and one with it ON.</p>
+        <p className="muted">Run one stress test with autoscaling OFF and one with it ON.</p>
       </section>
     );
   const top = Math.max(TOLERABLE * 1.25, ...[a, b].flatMap((r) => r.summary.bars.map((x) => x.ms ?? 0))) * 1.05;

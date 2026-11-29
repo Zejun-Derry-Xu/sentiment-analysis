@@ -407,7 +407,7 @@ export function PerformanceMonitor() {
     };
   }, [selected]);
 
-  async function start(size = SAMPLE_COUNT) {
+  async function start(size = SURGE_COUNT) {
     if (sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
@@ -516,9 +516,9 @@ export function PerformanceMonitor() {
     (cooldownUntil !== null && stamp(cooldownUntil) > Date.now());
   return (
     <>
-      <h2>Post analysis load test</h2>
+      <h2>Stress test</h2>
       <p>
-        Send test posts and watch how fast both models answer.
+        Send 300 test posts at once and watch how fast both models answer.
       </p>
       <section
         className="distribution-panel monitor-controls"
@@ -527,16 +527,9 @@ export function PerformanceMonitor() {
         <button
           className="primary"
           disabled={!enabled || sending || cooling}
-          onClick={() => void start()}
-        >
-          {sending ? "Submitting…" : "Run Load Demo"}
-        </button>
-        <button
-          className="primary"
-          disabled={!enabled || sending || cooling}
           onClick={() => void start(SURGE_COUNT)}
         >
-          Run surge test ({SURGE_COUNT} posts)
+          {sending ? "Submitting…" : `Run stress test (${SURGE_COUNT} posts)`}
         </button>
         <button
           className="text-button"
@@ -550,7 +543,7 @@ export function PerformanceMonitor() {
           Clear Run
         </button>
         {!enabled && (
-          <p className="muted">Load demo is disabled on this deployment.</p>
+          <p className="muted">Stress test is disabled on this deployment.</p>
         )}
         {cooling && !sending && (
           <p className="muted">One run at a time · Short cooldown between runs</p>

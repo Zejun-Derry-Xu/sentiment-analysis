@@ -193,8 +193,8 @@ Do not use `down -v` unless explicitly intending to destroy persistent data. Kee
 
 The browser demo uses your administrator session. Set `LOAD_DEMO_ENABLED=false` and recreate the API to disable new runs. Standalone CLI benchmarks still use the separate `LOAD_DEMO_CODE` in the private environment.
 
-1. Sign in as admin and open **Performance Monitor**. Click **Run Load Demo**.
-2. The browser submits 100 fixed English posts with at most 16 outstanding requests. The server accepts one run at a time, with a two-minute submission window and a 20-second cooldown. The run uses the same database insert and worker queues as forum posts.
+1. Sign in as admin and open **Performance Monitor**. Click **Run stress test (300 posts)**.
+2. The browser submits 300 fixed English posts with at most 32 outstanding requests. (The API still accepts 100 or 1,000 for scripts.) The server accepts one run at a time, with a two-minute submission window and a 20-second cooldown. The run uses the same database insert and worker queues as forum posts.
 3. Switch between **Database insert to both model results** and **HTTP submit (browser measured)**. Adjust the response-time limits on the logarithmic chart. Green means excellent, yellow means good, and red means above the tolerable limit. Click a bar to inspect that sample's event log and per-model queue and inference timings. Failed HTTP requests and timeouts are counted separately.
 4. Click **Clear Run**. The cleaner cancels queued work, waits for processing attempts to finish, then deletes the run's test posts, jobs, analyses and measurements. Ordinary posts and previous benchmark or evaluation reports are preserved.
 
@@ -215,7 +215,7 @@ COMPOSE_FILE=compose.yaml:compose.autoscale.yaml EMOTION_MAX=2 SENTIMENT_MAX=2 d
 # Jetstream: append :compose.autoscale.yaml to COMPOSE_FILE in the private .env
 ```
 
-**Without vs with autoscaling.** On Performance Monitor, turn **Autoscaling** off and click **Run surge test (300 posts)**. When it finishes, turn autoscaling on and run it again. **Compare runs** shows both runs side by side on one scale, with total time, p95 wait, the share of green, yellow and red posts, and peak replicas. Results are kept after **Clear Run**, so a rehearsed comparison can be shown without running it again. The same flow from a terminal:
+**Without vs with autoscaling.** On Performance Monitor, turn **Autoscaling** off and click **Run stress test (300 posts)**. When it finishes, turn autoscaling on and run it again. **Compare runs** shows both runs side by side on one scale, with total time, p95 wait, the share of green, yellow and red posts, and peak replicas. Results are kept after **Clear Run**, so a rehearsed comparison can be shown without running it again. The same flow from a terminal:
 
 ```bash
 python3 scripts/autoscale-demo.py --url https://<host> --baseline --clear
