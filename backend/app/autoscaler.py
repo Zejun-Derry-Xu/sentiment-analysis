@@ -228,13 +228,17 @@ class Autoscaler:
         active |= primary  # the primary emotion worker is never taken out of rotation
         # Finish draining: pause/stop replicas that left rotation DRAIN seconds ago.
         for cid, (c, since) in list(pool.draining.items()):
+            if c["service"] != service:
+                continue  # the sentiment pool drains two services; handle each in its own pass
             if cid not in present or present[cid]["state"] != "running":
                 pool.draining.pop(cid)
-            elif c["service"] == service and now - since >= DRAIN:
+            elif now - since >= DRAIN:
                 self.shelve(present[cid])
                 pool.draining.pop(cid)
         # Scale down: take the newest non-primary replica out of rotation.
         while len(active) > desired:
+            if service == "worker" and not primaries:
+                break  # never risk pausing the primary (it holds the lock and runs evaluations)
             spare = [i for i in active if i not in primary]
             if not spare:
                 break

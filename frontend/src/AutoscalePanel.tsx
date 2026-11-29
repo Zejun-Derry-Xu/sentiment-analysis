@@ -150,6 +150,10 @@ export function AutoscalePanel() {
             />{" "}
             Scale classifier replicas with the queue (off = one replica each, for comparison)
           </label>
+          <p className="muted">
+            Spare replicas wait paused with the model already loaded, so they
+            join within about a second.
+          </p>
           <section className="monitor-metrics" aria-label="Replica metrics">
             {[
               ["Emotion workers", pool(status.pools.emotion)],
@@ -225,7 +229,12 @@ export function CompareRuns({ refreshKey }: { refreshKey: string }) {
   const [baseline, setBaseline] = useState("");
   const [scaled, setScaled] = useState("");
   useEffect(() => {
-    call<SavedRun[]>("/api/admin/load-runs/summaries").then(setRuns).catch(() => {});
+    // Summaries are written a moment after a run finishes, so keep checking.
+    const load = () =>
+      call<SavedRun[]>("/api/admin/load-runs/summaries").then(setRuns).catch(() => {});
+    void load();
+    const timer = window.setInterval(load, 3000);
+    return () => clearInterval(timer);
   }, [refreshKey]);
   const pick = (mode: SavedRun["mode"], id: string) =>
     runs.find((r) => r.id === id) ?? runs.find((r) => r.mode === mode && r.size >= 300) ?? runs.find((r) => r.mode === mode);

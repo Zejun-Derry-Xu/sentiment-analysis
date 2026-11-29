@@ -148,3 +148,54 @@ def test_autoscaler_admin_api(client):
         student.post("/api/register", json={"username": "Viewer", "password": "1"})
         assert student.get("/api/admin/autoscaler").status_code == 403
         assert student.put("/api/admin/autoscaler", json={"enabled": True}).status_code == 403
+
+
+class FakeDocker:
+    def __init__(self):
+        self.calls = []
+
+    def act(self, c, action):
+        self.calls.append((c["name"], action))
+        c["state"] = {"pause": "paused", "stop": "exited", "unpause": "running", "start": "running"}[action]
+
+
+def box(service, n, state="running"):
+    return {"id": f"{service}-{n}", "host": f"{service}-{n}"[:12], "name": f"{service}-{n}", "state": state, "number": n}
+
+
+def test_reconcile_drains_both_sentiment_services_and_spares_primary(monkeypatch):
+    from app import autoscaler as a
+
+    monkeypatch.setattr(a, "WARM", True)
+    scaler = a.Autoscaler.__new__(a.Autoscaler)
+    scaler.docker = FakeDocker()
+    scaler.ready = lambda service, c, helpers: c["state"] == "running"
+    pool = a.Pool("sentiment", Rule(), ("sentiment", "sentiment-worker"))
+    models = [box("sentiment", 1), box("sentiment", 2)]
+    workers = [box("worker-s", 1), box("worker-s", 2)]
+    for service, items in (("sentiment", models), ("sentiment-worker", workers)):
+        scaler.reconcile(pool, service, items, 2, set(), set(), 0)
+    assert len(pool.active["sentiment"]) == 2 and len(pool.active["sentiment-worker"]) == 2
+    for service, items in (("sentiment", models), ("sentiment-worker", workers)):
+        scaler.reconcile(pool, service, items, 1, set(), set(), 10)
+    assert len(pool.draining) == 2 and not scaler.docker.calls  # out of rotation, not paused yet
+    for service, items in (("sentiment", models), ("sentiment-worker", workers)):
+        scaler.reconcile(pool, service, items, 1, set(), set(), 11)
+    assert not scaler.docker.calls  # still draining (DRAIN = 3 s)
+    for service, items in (("sentiment", models), ("sentiment-worker", workers)):
+        scaler.reconcile(pool, service, items, 1, set(), set(), 14)
+    assert sorted(scaler.docker.calls) == [("sentiment-2", "pause"), ("worker-s-2", "pause")]
+
+    emotion = a.Pool("emotion", Rule(), ("worker",))
+    replicas = [box("emotion", 1), box("emotion", 2)]
+    primary = {replicas[1]["host"]}
+    scaler.docker.calls.clear()
+    scaler.reconcile(emotion, "worker", replicas, 2, primary, set(), 0)
+    scaler.reconcile(emotion, "worker", replicas, 1, primary, set(), 1)
+    scaler.reconcile(emotion, "worker", replicas, 1, primary, set(), 5)
+    assert scaler.docker.calls == [("emotion-1", "pause")]  # the helper, never the primary
+    scaler.docker.calls.clear()
+    replicas[0]["state"] = "running"
+    emotion.active["worker"] = {r["id"] for r in replicas}
+    scaler.reconcile(emotion, "worker", replicas, 1, set(), set(), 9)  # primary unknown
+    assert scaler.docker.calls == [] and len(emotion.active["worker"]) == 2
