@@ -192,6 +192,20 @@ def test_analysis_review_filters_and_immutability(client, new_comment, runtime):
     assert (
         len(detail["correction_history"]) == 2 and detail["correction"]["labels"] == []
     )
+    # The latest edit replaces the model labels in filters and statistics.
+    assert client.get("/api/comments?label=joy").json()["total"] == 0
+    assert client.get("/api/stats").json()["emotions"] == []
+    assert (
+        client.post(
+            f"/api/comments/{cid}/corrections", json={"labels": ["approval"]}
+        ).status_code
+        == 201
+    )
+    assert client.get("/api/comments?label=approval").json()["total"] == 1
+    assert client.get("/api/comments?label=gratitude").json()["total"] == 0
+    assert {
+        r["label"]: r["count"] for r in client.get("/api/stats").json()["emotions"]
+    } == {"approval": 1}
     assert len(detail["handling_history"]) == 1
     assert (
         client.post(
@@ -215,6 +229,45 @@ def test_analysis_review_filters_and_immutability(client, new_comment, runtime):
             ).status_code
             == 403
         )
+
+
+def test_author_can_edit_own_post_emotion(client, runtime):
+    with TestClient(app) as author:
+        assert (
+            author.post(
+                "/api/register", json={"username": "Sam", "password": "123456"}
+            ).status_code
+            == 201
+        )
+        cid = author.post(
+            "/api/comments",
+            json={
+                "event_id": "spring-sounds",
+                "text": "The queue was long but the music was great.",
+                "idempotency_key": str(uuid4()),
+            },
+        ).json()["id"]
+        execute(claim(), GoodEngine(), runtime)
+        assert (
+            author.post(
+                f"/api/comments/{cid}/corrections", json={"labels": ["admiration"]}
+            ).status_code
+            == 201
+        )
+        mine = author.get("/api/comments/" + cid).json()
+        assert mine["correction"]["labels"] == ["admiration"]
+        assert mine["analysis"]["labels"] == ["gratitude", "joy"]
+        assert "correction_history" not in mine
+    # The administrator can still edit any post afterwards.
+    assert (
+        client.post(
+            f"/api/comments/{cid}/corrections",
+            json={"labels": ["joy"], "reason": "Admin fix"},
+        ).status_code
+        == 201
+    )
+    assert client.get("/api/comments?label=joy").json()["total"] == 1
+    assert client.get("/api/comments?label=admiration").json()["total"] == 0
 
 
 def test_failure_preserves_comment_and_retry_history(client, new_comment, runtime):

@@ -949,23 +949,6 @@ summary {
 .action-spacer {
   flex: 1;
 }
-.correction {
-  border-left: 2px solid #cfac7d;
-  padding: 8px 13px;
-  margin-top: 15px;
-  background: #f9f3e9;
-}
-.correction .eyebrow {
-  color: #b39064;
-  font-size: 9px;
-}
-.correction p {
-  font-size: 11px;
-  margin: 5px 0;
-}
-.correction .muted {
-  font-size: 10px;
-}
 .back {
   margin-top: 28px;
 }

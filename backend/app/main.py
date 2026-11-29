@@ -148,7 +148,7 @@ class Handling(BaseModel):
 
 class Correction(BaseModel):
     labels: list[str] = Field(max_length=28)
-    reason: str = Field(min_length=1, max_length=500)
+    reason: str = Field(default="", max_length=500)
 
     @field_validator("labels")
     @classmethod
@@ -162,8 +162,12 @@ class Correction(BaseModel):
     @field_validator("reason")
     @classmethod
     def valid_reason(cls, v):
-        return clean_text(v)
+        return clean_text(v) if v.strip() else ""
 
+
+# A human edit replaces the model's labels everywhere labels are used (display,
+# filters, statistics). The model's original output stays in `analyses`.
+EDITED_LABELS = "(SELECT r.labels FROM corrections r WHERE r.comment_id=c.id ORDER BY r.created_at DESC LIMIT 1)"
 
 SELECT_COMMENT = """SELECT c.*,u.username,e.title AS event_title,
  (SELECT row_to_json(s) FROM sentiment_analyses s WHERE s.comment_id=c.id AND s.status='completed' ORDER BY s.started_at DESC LIMIT 1) AS sentiment,
@@ -422,7 +426,9 @@ def comments(
         if label not in LABELS:
             raise HTTPException(422, "Unknown emotion label.")
         conditions.append(
-            "EXISTS(SELECT 1 FROM analyses a WHERE a.comment_id=c.id AND a.status='completed' AND a.labels @> %s)"
+            "EXISTS(SELECT 1 FROM analyses a WHERE a.comment_id=c.id AND a.status='completed' AND COALESCE("
+            + EDITED_LABELS
+            + ",a.labels) @> %s)"
         )
         params.append(Jsonb([label]))
     add_date_filters(conditions, params, after, before)
@@ -477,7 +483,9 @@ def scoped_stats(c, after, before, event_id=None):
     result["emotions"] = c.execute(
         """SELECT label,count(*) AS count FROM comments c JOIN events e ON e.id=c.event_id
     JOIN LATERAL (SELECT labels FROM analyses WHERE comment_id=c.id AND status='completed' ORDER BY started_at DESC LIMIT 1) a ON true
-    CROSS JOIN LATERAL jsonb_array_elements_text(a.labels) AS label"""
+    CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE("""
+        + EDITED_LABELS
+        + """,a.labels)) AS label"""
         + where
         + " GROUP BY label ORDER BY count(*) DESC,label",
         params,
@@ -597,14 +605,18 @@ def handle(comment_id: UUID, body: Handling, user=Depends(admin_user)):
 
 
 @app.post("/api/comments/{comment_id}/corrections", status_code=201)
-def correct(comment_id: UUID, body: Correction, user=Depends(admin_user)):
+def correct(comment_id: UUID, body: Correction, user=Depends(session_user)):
     with connect() as c:
         row = get_comment(c, comment_id, user["id"])
         if row["load_run_id"]:
             raise HTTPException(404, "Post not found.")
+        if user["role"] != "admin" and row["user_id"] != user["id"]:
+            raise HTTPException(
+                403, "Only the author or an administrator can edit the emotion."
+            )
         if row["status"] != "completed":
             raise HTTPException(
-                409, "Emotion analysis must complete before adding a human review."
+                409, "Emotion analysis must complete before the emotion can be edited."
             )
         return c.execute(
             "INSERT INTO corrections(id,comment_id,user_id,labels,reason) VALUES (%s,%s,%s,%s,%s) RETURNING *",
