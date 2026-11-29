@@ -1,5 +1,9 @@
 # Campus Forum changelog
 
+## 2026-11-29 — Editable emotion labels
+
+- Admins can fix the emotion labels on any post, and authors on their own posts, when the model gets them wrong. The edit replaces the model's labels in the post card, filters, and dashboard counts. The original model output is kept and shown for reference, and every edit stays in the post history. Official evaluations are unaffected.
+
 ## 2026-11-28 — Hoya Wall navigation and filters
 
 - Restyle the signed-in header with a compact Georgetown-blue masthead, serif italic wordmark, adjacent flyer/account controls, and a cream navigation row. Keep Evaluation on the right and show only the account initial.

@@ -1061,9 +1061,7 @@ function App() {
       })
     ) {
       setCorrecting(null);
-      setNotice(
-        "Review saved separately. Original model results are unchanged.",
-      );
+      setNotice("Emotion updated.");
     }
     setSaving(false);
   }
@@ -1087,6 +1085,17 @@ function App() {
   const benchmark = benches.find((x) => x.status === "completed")?.report;
   const hasVisibleText = (value: string) => /[^\s\p{Cf}\p{Cc}]/u.test(value);
   const hasCjk = /[\u3400-\u9fff]/.test(text);
+  // A human edit replaces the model's labels; the model output stays for reference.
+  function shownAnalysis(n: Note) {
+    if (!n.analysis || !n.correction) return n.analysis;
+    return {
+      ...n.analysis,
+      labels: n.correction.labels,
+      top_label: n.correction.labels[0] ?? n.analysis.top_label,
+    };
+  }
+  const canEditEmotion = (n: Note) =>
+    Boolean(n.analysis) && (admin || user?.id === n.user_id);
   function noteCard(n: Note) {
     return (
       <article className="note" key={n.id}>
@@ -1105,7 +1114,7 @@ function App() {
           </span>
         </div>
         {n.analysis ? (
-          <EmotionSticker analysis={n.analysis} text={n.text} />
+          <EmotionSticker analysis={shownAnalysis(n)!} text={n.text} />
         ) : (
           <p className="comment-text" lang="en">
             {n.text}
@@ -1128,17 +1137,31 @@ function App() {
               </span>
             </div>
             <div className="label-row">
-              <span className="muted">Labels above 0.5</span>
-              {n.analysis.labels.length ? (
-                n.analysis.labels.map((l) => (
+              <span className="muted">
+                {n.correction ? "Edited labels" : "Labels above 0.5"}
+              </span>
+              {shownAnalysis(n)!.labels.length ? (
+                shownAnalysis(n)!.labels.map((l) => (
                   <span className={"tag emotion-" + l} key={l}>
                     {labelName(l)}
                   </span>
                 ))
               ) : (
-                <span className="tag">No labels above the threshold</span>
+                <span className="tag">
+                  {n.correction
+                    ? "No emotion labels"
+                    : "No labels above the threshold"}
+                </span>
               )}
             </div>
+            {n.correction && (
+              <p className="muted fineprint">
+                Edited by {n.correction.username}
+                {n.correction.reason ? " · " + n.correction.reason : ""} · Model
+                labels:{" "}
+                {n.analysis.labels.map(labelName).join(" / ") || "none"}
+              </p>
+            )}
             <details>
               <summary>View all 28 emotion scores</summary>
               <div className="score-grid">
@@ -1250,18 +1273,10 @@ function App() {
             Retry emotion ↻
           </button>
         )}
-        {n.correction && (
-          <div className="correction">
-            <span className="eyebrow">HUMAN REVIEW · SEPARATE RECORD</span>
-            <p>
-              {n.correction.labels.length
-                ? n.correction.labels.map(labelName).join(" / ")
-                : "No emotion labels"}
-            </p>
-            <span className="muted">
-              {n.correction.reason} · {n.correction.username}
-            </span>
-          </div>
+        {!adminMode && canEditEmotion(n) && (
+          <button className="text-button" onClick={() => openCorrection(n)}>
+            Edit emotion
+          </button>
         )}
         {adminMode && (
           <div className="note-actions">
@@ -1286,7 +1301,7 @@ function App() {
             <div className="action-spacer" />
             {n.analysis && (
               <button className="text-button" onClick={() => openCorrection(n)}>
-                Human review
+                Edit emotion
               </button>
             )}
             <button className="text-button" onClick={() => void showHistory(n)}>
@@ -2225,16 +2240,17 @@ function App() {
           >
             <button
               className="modal-close"
-              aria-label="Close review"
+              aria-label="Close emotion editor"
               onClick={() => setCorrecting(null)}
             >
               ×
             </button>
-            <span className="eyebrow">HUMAN REVIEW</span>
-            <h2 id="correction-title">Add your review</h2>
+            <span className="eyebrow">EDIT EMOTION</span>
+            <h2 id="correction-title">Fix the emotion labels</h2>
             <p className="muted">
-              Human reviews are saved separately, never overwrite model results,
-              and never trigger training. An empty label set is allowed.
+              Your choice replaces the model's labels on this post, in filters
+              and in statistics. The model's original result is kept for
+              reference. An empty label set is allowed.
             </p>
             <blockquote>{correcting.text}</blockquote>
             <form onSubmit={saveCorrection}>
@@ -2261,13 +2277,12 @@ function App() {
                 ))}
               </fieldset>
               <label className="reason-label">
-                Review reason
+                Note (optional)
                 <textarea
-                  required
                   maxLength={500}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="Why do you think these labels fit better?"
+                  placeholder="Why do these labels fit better?"
                 />
               </label>
               {error && (
@@ -2275,8 +2290,8 @@ function App() {
                   {error}
                 </p>
               )}
-              <button className="primary" disabled={saving || !reason.trim()}>
-                {saving ? "Saving…" : "Save separate review"} ↗
+              <button className="primary" disabled={saving}>
+                {saving ? "Saving…" : "Save emotion"} ↗
               </button>
             </form>
           </section>
@@ -2327,7 +2342,7 @@ function App() {
             ) : (
               <p className="muted">Waiting for the first sentiment analysis.</p>
             )}
-            <h3>Human review history (emotion labels)</h3>
+            <h3>Emotion edits</h3>
             {history.correction_history?.length ? (
               history.correction_history.map((c, i) => (
                 <div className="history-entry" key={i}>
@@ -2342,8 +2357,7 @@ function App() {
               ))
             ) : (
               <p className="muted">
-                No human reviews yet. Original model outputs are always
-                preserved.
+                No edits yet. Original model outputs are always preserved.
               </p>
             )}
           </section>

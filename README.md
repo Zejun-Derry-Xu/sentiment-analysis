@@ -10,7 +10,7 @@ Four discussion boards: **Campus**, **Halloween Haunted House**, **Campus Food**
 
 Register a username and password or sign in with a provisioned demo account. Browse topics, publish English posts, and check **My Posts**. The same account retains its history after signing in again, including from another browser. Admins have **Admin Dashboard** and **Performance Monitor** links in the header.
 
-The admin dashboard shows overall and per-topic model distributions for the selected dates. Admins can create topics, filter posts, update handling status, and save separate human emotion reviews.
+The admin dashboard shows overall and per-topic model distributions for the selected dates. Admins can create topics, filter posts, update handling status, and fix emotion labels. Authors can fix the emotion labels on their own posts.
 
 **Course demo.** Signed-in users share the forum. My Posts and drafts are account-specific. Anyone using the same shared demo credentials accesses that account and its history. Existing anonymous posts remain in their topics. Registering under an old display name does not claim those posts.
 
@@ -56,7 +56,7 @@ This creates `admin`, `student1`, and `student2` with initial password `123456`.
 4. Open **My Posts** to follow your own submissions.
 5. Click **Admin Dashboard** (sign in as an administrator) beside your name.
 6. Inspect distributions, filter negative feedback, and mark a post **Viewed** or **Processed**.
-7. Add a separate **Human review** of emotion labels; original outputs remain unchanged.
+7. Use **Edit emotion** to fix labels the model got wrong. Admins can edit any post; authors can edit their own. The original model output is kept for reference.
 8. Open **Evaluation** to inspect separate sentiment and emotion results, per-class metrics, confusion matrices, and downloadable reports. The sentiment report is the recorded local Apple M5 full-test run, clearly labeled by environment.
 9. Click **Switch to Student** to return to discussion.
 
@@ -79,7 +79,7 @@ Each model stays resident in one process. PostgreSQL advisory locks prevent acci
 
 Migration 1 creates the original schema; migration 2 adds independent sentiment jobs/results and backfills existing posts; migration 3 updates the three boards to English forum content. Existing board IDs, posts, model scores, timestamps, and reviews are preserved. The unused historical favorites table is retained for data compatibility but has no active API or UI. Never rewrite an applied migration to upgrade an existing database.
 
-Persistent data includes users/sessions, boards, posts, emotion/sentiment jobs and analyses, runtime versions, scores, timing, handling history, human reviews, official evaluation runs, and reports. Named volumes hold PostgreSQL, model assets, and evaluation output.
+Persistent data includes users/sessions, boards, posts, emotion/sentiment jobs and analyses, runtime versions, scores, timing, handling history, emotion edits, official evaluation runs, and reports. Named volumes hold PostgreSQL, model assets, and evaluation output.
 
 ## Main API
 
@@ -94,7 +94,7 @@ Persistent data includes users/sessions, boards, posts, emotion/sentiment jobs a
 | `POST /api/comments/{id}/retry` | Retry failed emotion analysis |
 | `POST /api/comments/{id}/sentiment/retry` | Retry failed sentiment analysis |
 | `PUT /api/comments/{id}/handling` | Unread/viewed/processed audit record |
-| `POST /api/comments/{id}/corrections` | Append a separate human emotion review |
+| `POST /api/comments/{id}/corrections` | Edit a post's emotion labels (author or admin); the latest edit is used |
 | `GET /api/stats` | Admin distributions with optional topic/date filters and topic summaries |
 | `/api/admin/load-runs` | Admin load runs, measurements, sample traces and scoped cleanup |
 | `GET /api/model`, `/api/runtime`, `/api/sentiment/runtime` | Fixed configuration and runtime information |
@@ -103,7 +103,7 @@ Persistent data includes users/sessions, boards, posts, emotion/sentiment jobs a
 | `GET /api/evaluations/{id}/files/{filename}` | Saved metrics, metadata, and predictions |
 | `GET /health`, `/ready` | Process health and database/both-worker readiness |
 
-Human reviews do not overwrite model outputs, alter official test labels, or trigger training. Emotion filtering uses original labels above threshold. Sentiment statistics count one completed result per post; emotion counts may include several labels per post. Dashboard distributions use the selected dates. The top section covers all topics, and topic summaries break it down by topic. The other list filters apply only to the post list. A post counts as complete only when both models finish.
+An emotion edit replaces the model's labels in the post card, emotion filters, and dashboard counts. The original model output stays stored and visible, and every edit is kept in the post history. Edits never alter official test labels or trigger training. Without an edit, emotion filtering uses model labels above threshold. Sentiment statistics count one completed result per post; emotion counts may include several labels per post. Dashboard distributions use the selected dates. The top section covers all topics, and topic summaries break it down by topic. The other list filters apply only to the post list. A post counts as complete only when both models finish.
 
 ## Fixed pretrained models and sources
 
@@ -136,7 +136,7 @@ docker compose --profile tools run --rm cli python -m app.cli evaluate --limit 8
 docker compose --profile tools run --rm cli python -m app.cli rescore /reports/evaluations/RUN_ID/predictions.jsonl
 ```
 
-Reports persist in `/reports/evaluations/RUN_ID/` and are downloadable from Evaluation. CLI submits durable jobs and does not load a second serving model. Emotion evaluation allows a waiting post every 16 test samples. Official results exclude live posts, human reviews, and performance fixtures.
+Reports persist in `/reports/evaluations/RUN_ID/` and are downloadable from Evaluation. CLI submits durable jobs and does not load a second serving model. Emotion evaluation allows a waiting post every 16 test samples. Official results exclude live posts, emotion edits, and performance fixtures.
 
 Sentiment's separate official TweetEval sentiment/test has **12,284** samples at revision `b3a375baf0f409c77e6bc7aa35102b7b3534f8be`. Report accuracy, micro/macro-F1, macro-recall (TweetEval's official sentiment metric), all classes, and saved predictions. The aggregate data card says `unknown`; original task terms still require verification. Do not bundle raw test tweets. This unresolved data license is separate from the clearly declared model license. The independent [CPU trial instructions](experiments/cardiff-cpu/README.md) provide full reproduction.
 
