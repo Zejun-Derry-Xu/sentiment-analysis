@@ -2625,3 +2625,11 @@ td b {
 
 .my-post-boards { display: flex; flex-wrap: wrap; gap: .65rem; margin-block: 1.2rem 1.8rem; }
 .my-post-boards button[aria-pressed="true"] { background: #286f5b; border-color: #286f5b; color: white; }
+
+.compare-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(320px,1fr)); gap: .75rem; margin-block: .75rem; }
+.compare-run { margin: 0; }
+.compare-chart { min-width: 0; }
+.compare-chart rect { cursor: default; }
+.compare-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.compare-table th, .compare-table td { padding: .35rem .5rem; border-bottom: 1px solid var(--line); text-align: right; }
+.compare-table th[scope="row"], .compare-table thead th:first-child { text-align: left; font-weight: 500; }

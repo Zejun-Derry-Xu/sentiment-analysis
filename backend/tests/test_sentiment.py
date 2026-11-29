@@ -9,7 +9,7 @@ from app.worker import claim as claim_emotion, execute as emotion_execute
 from test_platform import GoodEngine
 
 
-def service(fail=False):
+def service(fail=False, rid=None):
     def respond(request):
         if fail:
             return httpx.Response(503, json={"detail": "Unavailable"})
@@ -26,9 +26,11 @@ def service(fail=False):
             },
         )
 
-    return httpx.Client(
-        base_url="http://sentiment", transport=httpx.MockTransport(respond)
+    replicas = sw.Replicas(
+        "http://sentiment", client=httpx.Client(transport=httpx.MockTransport(respond))
     )
+    replicas.known["http://sentiment"] = ("model-test", rid)
+    return replicas
 
 
 def sentiment_runtime():
@@ -48,7 +50,7 @@ def test_dual_independent_results_stats_and_filters(client, new_comment, runtime
             c.execute("SELECT count(*) AS n FROM sentiment_jobs").fetchone()["n"] == 1
         )
     # Sentiment finishing first must not falsely mark emotion complete.
-    sw.execute(sw.claim(), service(), rid, "model-test")
+    sw.execute(sw.claim(), service(rid=rid))
     note = client.get("/api/comments/" + cid).json()
     assert note["sentiment_status"] == "completed" and note["status"] == "pending"
     assert note["analysis"] is None and note["sentiment"]["label"] == "positive"
@@ -92,7 +94,7 @@ def test_sentiment_failure_retry_preserves_emotion(client, new_comment, runtime)
     emotion_execute(claim_emotion(), GoodEngine(), runtime)
     original = client.get("/api/comments/" + cid).json()["analysis"]
     for _ in range(3):
-        sw.execute(sw.claim(), service(True), rid, "model-test")
+        sw.execute(sw.claim(), service(True, rid=rid))
         with connect() as c:
             c.execute(
                 "UPDATE sentiment_jobs SET available_at=now() WHERE status='pending'"
@@ -106,7 +108,7 @@ def test_sentiment_failure_retry_preserves_emotion(client, new_comment, runtime)
     assert len(note["sentiment_attempts"]) == 3
     assert client.post(f"/api/comments/{cid}/sentiment/retry").status_code == 202
     assert client.post(f"/api/comments/{cid}/sentiment/retry").status_code == 409
-    sw.execute(sw.claim(), service(), rid, "model-test")
+    sw.execute(sw.claim(), service(rid=rid))
     note = client.get("/api/comments/" + cid).json()
     assert (
         note["sentiment_status"] == "completed"
@@ -160,7 +162,7 @@ def test_dual_readiness_and_service_output_validation(client, runtime, monkeypat
 def test_forum_migration_preserves_existing_analysis(client, new_comment, runtime):
     cid = new_comment["id"]
     emotion_execute(claim_emotion(), GoodEngine(), runtime)
-    sw.execute(sw.claim(), service(), sentiment_runtime(), "model-test")
+    sw.execute(sw.claim(), service(rid=sentiment_runtime()))
     before = client.get("/api/comments/" + cid).json()
     with connect() as c:
         c.execute("DELETE FROM schema_migrations WHERE version=3")

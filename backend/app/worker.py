@@ -12,6 +12,7 @@ from .db import transaction as connect, connect as dedicated_connect, initialize
 from .config import MODEL_REV, DATA_REV, LABELS, REPORT_DIR
 from .assets import load_test
 from .metrics import calculate_metrics, distribution
+from .scaling import HOST, may_claim
 
 log = logging.getLogger("campus.worker")
 STOP = threading.Event()
@@ -323,16 +324,22 @@ def main():
     initialize()
     with dedicated_connect() as lock:
         lock.autocommit = True
-        if not lock.execute(
+        # The lock holder is the primary: it also runs evaluations and benchmarks.
+        # Extra replicas (autoscaling) only take comment jobs.
+        primary = lock.execute(
             "SELECT pg_try_advisory_lock(715803) AS acquired"
-        ).fetchone()["acquired"]:
-            raise RuntimeError("Another model worker already holds the singleton lock")
+        ).fetchone()["acquired"]
         engine = Engine()
         runtime_id = uuid4()
+        metadata = {
+            **engine.metadata,
+            "role": "primary" if primary else "helper",
+            "host": HOST,
+        }
         with connect() as c:
             c.execute(
                 "INSERT INTO runtimes(id,metadata) VALUES (%s,%s)",
-                (runtime_id, Jsonb(engine.metadata)),
+                (runtime_id, Jsonb(metadata)),
             )
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: STOP.set())
@@ -350,8 +357,9 @@ def main():
 
         threading.Thread(target=heartbeat, daemon=True).start()
         log.info(
-            "model_ready runtime=%s load_ms=%.1f first_inference_ms=%.1f",
+            "model_ready runtime=%s role=%s load_ms=%.1f first_inference_ms=%.1f",
             runtime_id,
+            metadata["role"],
             engine.metadata["model_load_ms"],
             engine.metadata["first_inference_ms"],
         )
@@ -361,12 +369,15 @@ def main():
                 lock.execute("SELECT 1")
                 recover()
                 tick = time.monotonic()
-            job = claim()
+            job = None
+            if primary:
+                job = claim()
+            elif may_claim("emotion"):
+                job = claim(kind="comment")
             if job:
                 execute(job, engine, runtime_id)
             else:
                 STOP.wait(float(os.getenv("WORKER_POLL_SECONDS", "0.05")))
-
 
 if __name__ == "__main__":
     main()

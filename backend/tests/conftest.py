@@ -33,11 +33,17 @@ def reset(monkeypatch):
     initialize()
     with connect() as c:
         c.execute(
-            "TRUNCATE users,runtimes,sentiment_runtimes,evaluations,benchmarks,load_runs CASCADE"
+            "TRUNCATE users,runtimes,sentiment_runtimes,evaluations,benchmarks,load_runs,autoscale_samples,autoscale_events CASCADE"
+        )
+        c.execute(
+            "UPDATE autoscale_settings SET enabled=true,active='{}',heartbeat=NULL"
         )
         c.execute(
             "DELETE FROM events WHERE id NOT IN ('spring-sounds','campus-makers','night-run','campus-community','benchmark')"
         )
+    from app import scaling
+
+    scaling._cache["at"] = 0
     yield
 
 

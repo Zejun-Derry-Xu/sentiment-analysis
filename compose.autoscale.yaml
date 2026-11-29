@@ -1,0 +1,43 @@
+# Autoscaled classifier replicas. Add this file LAST in COMPOSE_FILE, e.g.
+#   COMPOSE_FILE=compose.yaml:compose.jetstream.yaml:compose.https.yaml:compose.autoscale.yaml
+# Local (8 GB laptop): EMOTION_MAX=2 SENTIMENT_MAX=2 docker compose -f compose.yaml -f compose.autoscale.yaml up -d
+#
+# Compose creates MAX replicas of each pool; the autoscaler keeps one active and
+# pauses (warm) or stops (AUTOSCALE_WARM=0) the rest until the backlog grows.
+# Several small 2-thread replicas beat one 6-thread process for one-post-at-a-time inference.
+services:
+  worker:
+    scale: ${EMOTION_MAX:-4}
+    cpus: 2
+    environment:
+      ORT_INTRA_THREADS: "2"
+      OMP_NUM_THREADS: "2"
+  sentiment:
+    scale: ${SENTIMENT_MAX:-4}
+    cpus: 2
+    environment:
+      TORCH_THREADS: "2"
+      OMP_NUM_THREADS: "2"
+  sentiment-worker:
+    scale: ${SENTIMENT_MAX:-4}
+  autoscaler:
+    image: campus-notes-api:local
+    build: ./backend
+    command: [python, -m, app.autoscaler]
+    environment:
+      DATABASE_URL: postgresql://campus:${POSTGRES_PASSWORD:?Run scripts/setup.sh first}@db:5432/campus
+      EMOTION_MAX: ${EMOTION_MAX:-4}
+      SENTIMENT_MAX: ${SENTIMENT_MAX:-4}
+      EMOTION_PER_REPLICA: ${EMOTION_PER_REPLICA:-20}
+      SENTIMENT_PER_REPLICA: ${SENTIMENT_PER_REPLICA:-20}
+      AUTOSCALE_WARM: ${AUTOSCALE_WARM:-1}
+      AUTOSCALE_COOLDOWN_SECONDS: ${AUTOSCALE_COOLDOWN_SECONDS:-30}
+      AUTOSCALE_STEP_SECONDS: ${AUTOSCALE_STEP_SECONDS:-15}
+    # Docker socket = root on this host. No published ports; the code only touches
+    # worker, sentiment and sentiment-worker containers of this Compose project.
+    volumes: [/var/run/docker.sock:/var/run/docker.sock]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
