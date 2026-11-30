@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1620 980" width="1620" height="980" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563EB"/></marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#D97706"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#DC2626"/></marker>
+  </defs>
+  <style>
+    .lane { font-size: 15px; font-weight: 700; letter-spacing: 3px; fill: #4B5563; }
+    .box  { fill: #FFFFFF; stroke: #9CA3AF; stroke-width: 1.6; }
+    .hot  { fill: #FFF8EB; stroke: #C2410C; stroke-width: 2; }
+    .teal { fill: #ECFDF7; stroke: #0F766E; stroke-width: 2; }
+    .h    { font-size: 21px; font-weight: 700; fill: #111827; text-anchor: middle; }
+    .hh   { font-size: 21px; font-weight: 700; fill: #C2410C; text-anchor: middle; }
+    .ht   { font-size: 21px; font-weight: 700; fill: #0F766E; text-anchor: middle; }
+    .d    { font-size: 16px; fill: #4B5563; text-anchor: middle; }
+    .lg   { font-size: 15px; fill: #374151; }
+    .note { font-size: 15px; font-style: italic; }
+  </style>
+  <rect width="1620" height="980" fill="#FFFFFF"/>
+
+  <!-- Title + legend -->
+  <text x="40" y="52" font-size="32" font-weight="700" fill="#111827">How it works</text>
+  <text x="40" y="84" font-size="17" fill="#6B7280">One Jetstream2 cloud server · every part runs in its own Docker container · AI models treated as black boxes</text>
+  <line x1="820" y1="116" x2="860" y2="116" stroke="#2563EB" stroke-width="2.5" marker-end="url(#b)"/>
+  <text x="870" y="121" class="lg">What a user does</text>
+  <line x1="1010" y1="116" x2="1050" y2="116" stroke="#D97706" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#o)"/>
+  <text x="1060" y="121" class="lg">Measured, after the fact</text>
+  <line x1="1250" y1="116" x2="1290" y2="116" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#r)"/>
+  <text x="1300" y="121" class="lg">Changes and releases</text>
+
+  <!-- ===== USE ===== -->
+  <rect x="40" y="144" width="1500" height="270" rx="16" fill="#EEF4FD"/>
+  <text x="58" y="170" class="lane">USE</text>
+
+  <rect x="60" y="239" width="260" height="104" rx="12" class="box"/>
+  <text x="190" y="277" class="h">Sign in</text>
+  <text x="190" y="303" class="d">a username and</text><text x="190" y="324" class="d">a password</text>
+
+  <rect x="360" y="239" width="260" height="104" rx="12" class="box"/>
+  <text x="490" y="277" class="h">Pick a topic</text>
+  <text x="490" y="303" class="d">campus, free food,</text><text x="490" y="324" class="d">activities, academics</text>
+
+  <rect x="660" y="186" width="260" height="96" rx="12" class="hot"/>
+  <text x="790" y="221" class="hh">Write a post</text>
+  <text x="790" y="246" class="d">saved at once,</text><text x="790" y="267" class="d">no waiting</text>
+
+  <rect x="660" y="300" width="260" height="96" rx="12" class="box"/>
+  <text x="790" y="335" class="h">Read the summary</text>
+  <text x="790" y="360" class="d">a short AI recap</text><text x="790" y="381" class="d">of the whole topic</text>
+
+  <rect x="960" y="186" width="260" height="96" rx="12" class="teal"/>
+  <text x="1090" y="221" class="ht">Busy? More workers</text>
+  <text x="1090" y="246" class="d">extra model copies start</text><text x="1090" y="267" class="d">when posts pile up</text>
+
+  <rect x="1260" y="186" width="260" height="96" rx="12" class="hot"/>
+  <text x="1390" y="221" class="hh">See the mood</text>
+  <text x="1390" y="246" class="d">emoji + positive / negative,</text><text x="1390" y="267" class="d">a few seconds later</text>
+
+  <g stroke="#2563EB" stroke-width="2.5" fill="none">
+    <line x1="320" y1="291" x2="358" y2="291" marker-end="url(#b)"/>
+    <polyline points="620,291 640,291 640,234 658,234" marker-end="url(#b)"/>
+    <polyline points="640,291 640,348 658,348" marker-end="url(#b)"/>
+    <line x1="920" y1="234" x2="958" y2="234" marker-end="url(#b)"/>
+    <line x1="1220" y1="234" x2="1258" y2="234" marker-end="url(#b)"/>
+  </g>
+
+  <!-- ===== MONITOR ===== -->
+  <rect x="40" y="434" width="1500" height="170" rx="16" fill="#FDF1F1"/>
+  <text x="58" y="460" class="lane">MONITOR</text>
+  <rect x="60" y="478" width="260" height="104" rx="12" class="box"/>
+  <text x="190" y="516" class="h">Health checks</text>
+  <text x="190" y="542" class="d">is every part</text><text x="190" y="563" class="d">up and ready?</text>
+
+  <rect x="360" y="478" width="260" height="104" rx="12" class="teal"/>
+  <text x="490" y="516" class="ht">Quality score</text>
+  <text x="490" y="542" class="d">models graded on</text><text x="490" y="563" class="d">public test sets</text>
+
+  <rect x="660" y="478" width="260" height="104" rx="12" class="box"/>
+  <text x="790" y="516" class="h">Summary speed</text>
+  <text x="790" y="542" class="d">test summaries,</text><text x="790" y="563" class="d">cache hits</text>
+
+  <rect x="960" y="478" width="260" height="104" rx="12" class="box"/>
+  <text x="1090" y="516" class="h">Stress test</text>
+  <text x="1090" y="542" class="d">300 test posts,</text><text x="1090" y="563" class="d">autoscaling off vs on</text>
+
+  <rect x="1260" y="478" width="260" height="104" rx="12" class="box"/>
+  <text x="1390" y="516" class="h">Admin review</text>
+  <text x="1390" y="542" class="d">users or admins fix emotion</text><text x="1390" y="563" class="d">when the model gets it wrong</text>
+
+  <g stroke="#D97706" stroke-width="2.2" stroke-dasharray="7 5" fill="none">
+    <line x1="790" y1="396" x2="790" y2="476" marker-end="url(#o)"/>
+    <line x1="1090" y1="282" x2="1090" y2="476" marker-end="url(#o)"/>
+    <line x1="1390" y1="282" x2="1390" y2="476" marker-end="url(#o)"/>
+  </g>
+  <text x="800" y="426" class="note" fill="#B45309">every summary timed</text>
+  <text x="1100" y="426" class="note" fill="#B45309">every post timed</text>
+  <text x="1400" y="426" class="note" fill="#B45309">can be fixed</text>
+
+  <!-- ===== BUILD ===== -->
+  <rect x="40" y="624" width="1500" height="170" rx="16" fill="#FEF5EC"/>
+  <text x="58" y="650" class="lane">BUILD &amp; RELEASE</text>
+  <rect x="60" y="668" width="260" height="104" rx="12" class="box"/>
+  <text x="190" y="706" class="h">Issue</text>
+  <text x="190" y="732" class="d">one task,</text><text x="190" y="753" class="d">one branch</text>
+
+  <rect x="360" y="668" width="260" height="104" rx="12" class="box"/>
+  <text x="490" y="706" class="h">Pull request</text>
+  <text x="490" y="732" class="d">reviewed by</text><text x="490" y="753" class="d">a teammate</text>
+
+  <rect x="660" y="668" width="260" height="104" rx="12" class="teal"/>
+  <text x="790" y="706" class="ht">Test locally</text>
+  <text x="790" y="732" class="d">automatic tests +</text><text x="790" y="753" class="d">website build</text>
+
+  <rect x="960" y="668" width="260" height="104" rx="12" class="box"/>
+  <text x="1090" y="706" class="h">main</text>
+  <text x="1090" y="732" class="d">the version</text><text x="1090" y="753" class="d">we trust</text>
+
+  <rect x="1260" y="668" width="260" height="104" rx="12" class="teal"/>
+  <text x="1390" y="706" class="ht">Deploy</text>
+  <text x="1390" y="732" class="d">back up, pull, rebuild,</text><text x="1390" y="753" class="d">check on Jetstream2</text>
+
+  <g stroke="#DC2626" stroke-width="2.2" stroke-dasharray="7 5" fill="none">
+    <line x1="320" y1="720" x2="358" y2="720" marker-end="url(#r)"/>
+    <line x1="620" y1="720" x2="658" y2="720" marker-end="url(#r)"/>
+    <line x1="920" y1="720" x2="958" y2="720" marker-end="url(#r)"/>
+    <line x1="1220" y1="720" x2="1258" y2="720" marker-end="url(#r)"/>
+    <polyline points="1520,720 1575,720 1575,160 190,160 190,237" marker-end="url(#r)"/>
+  </g>
+  <rect x="1180" y="150" width="200" height="20" fill="#EEF4FD"/>
+  <text x="1280" y="165" class="note" fill="#DC2626" text-anchor="middle">new version goes live</text>
+
+  <!-- ===== STATE ===== -->
+  <rect x="40" y="814" width="1500" height="140" rx="16" fill="#F3F4F6"/>
+  <text x="58" y="840" class="lane">WHAT IS STORED</text>
+  <rect x="60" y="858" width="350" height="76" rx="12" class="box"/>
+  <text x="235" y="890" class="h">Posts &amp; accounts</text>
+  <text x="235" y="916" class="d">one database, on a disk</text>
+  <rect x="430" y="858" width="350" height="76" rx="12" class="box"/>
+  <text x="605" y="890" class="h">Model weights</text>
+  <text x="605" y="916" class="d">open-source emotion &amp; sentiment models</text>
+  <rect x="800" y="858" width="350" height="76" rx="12" class="box"/>
+  <text x="975" y="890" class="h">Passwords &amp; certificates</text>
+  <text x="975" y="916" class="d">private, never in GitHub</text>
+  <rect x="1170" y="858" width="350" height="76" rx="12" class="box"/>
+  <text x="1345" y="890" class="h">Code &amp; decisions</text>
+  <text x="1345" y="916" class="d">GitHub: issues, pull requests</text>
+</svg>

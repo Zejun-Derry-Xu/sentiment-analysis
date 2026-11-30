@@ -1,8 +1,81 @@
-# Campus Forum
+# Campus Forum · The Hoya Wall
 
-An English campus discussion forum with two independent CPU classifiers: multi-label emotion and three-class sentiment. React + TypeScript, FastAPI, PostgreSQL, ONNX Runtime CPU, PyTorch CPU, and Docker Compose.
+A campus discussion forum where every post is read by two AI models: one names the **emotions** in it (28 labels, shown as emoji stickers), the other says whether it is **positive, neutral or negative**. Posts are saved instantly; the results appear a few seconds later. When many posts arrive at once, the system **starts extra model copies by itself** and stops them again when the rush is over.
 
-[Live Jetstream2 demo](https://sentiment-analysis.cis240466.projects.jetstream-cloud.org/) · [Cloud deployment and measurements](docs/jetstream-dual-validation.md) · [Changelog](CHANGELOG.md)
+[Live Jetstream2 demo](https://sentiment-analysis.cis240466.projects.jetstream-cloud.org/) · [Cloud deployment and measurements](docs/jetstream-dual-validation.md) · [Changelog](CHANGELOG.md) · [User brief](USER_BRIEF.md)
+
+## At a glance
+
+| | |
+|---|---|
+| **What users do** | Pick a topic, read a short AI summary of the discussion, write a post, see its emotion and sentiment |
+| **What admins do** | Dashboard of moods per topic, fix wrong emotion labels, run model evaluations and stress tests |
+| **AI models** | RoBERTa GoEmotions (ONNX, emotion) · Cardiff Twitter RoBERTa (PyTorch, sentiment) · Qwen3.5 4B via Ollama (topic summaries). All pretrained, CPU only, no fine-tuning |
+| **Stack** | React + TypeScript · FastAPI · PostgreSQL · Docker Compose · Caddy (HTTPS) |
+| **Runs on** | One Jetstream2 cloud VM (16 vCPU, 60 GB RAM) |
+| **Tests** | 31 backend tests in Docker against a separate test database, plus a frontend build check |
+
+## How it works
+
+![How it works](docs/architecture/overview.png)
+
+1. **Writing a post never waits for the AI.** The server saves the post together with two "to-do" jobs (one per model) and answers right away.
+2. **Workers do the AI part in the background.** Each worker takes the next job from the database, runs the model, and saves the result. The page checks every few seconds and shows the emoji and sentiment when they are ready.
+3. **Busy? More workers.** An autoscaler watches how many jobs are waiting. When the line grows it wakes up extra copies of the models (up to 4 of each); when the line has been empty for 30 seconds it puts them back to sleep one by one.
+4. **Summaries run on their own path.** A small language model writes a 3-bullet recap of a topic. The result is cached and only regenerated after new posts.
+5. **Everything is measured.** The models are graded on public test sets, every post is timed, and a stress test compares the system with and without autoscaling.
+
+## Technical architecture
+
+![Technical architecture](docs/architecture/technical.png)
+
+Key design choices:
+
+- **PostgreSQL is also the job queue.** Workers claim jobs with `SELECT … FOR UPDATE SKIP LOCKED`, so several workers can share one queue without taking the same job, and no Redis or message broker is needed. Jobs have leases: if a worker dies mid-job, the job goes back to the queue. Each model has its own queue, retries and status, so one model failing never loses the post or the other result.
+- **Models are black boxes behind a narrow interface.** The emotion model runs inside its worker (ONNX Runtime). The sentiment model is a separate HTTP service with its own workers. Model versions are pinned by revision and recorded with every result.
+- **Autoscaling with plain Docker Compose.** Compose creates up to 4 copies of each model container. A small autoscaler service reads the queue length every 2 seconds and starts, pauses or resumes those copies through the Docker API. Paused copies keep the model in memory, so waking one takes about a second. A copy is taken out of rotation and allowed to finish its job before it is paused. The emotion worker that holds a PostgreSQL advisory lock is the "primary": it is never paused and also runs evaluations.
+- **Only Caddy is public.** HTTPS on ports 80/443; everything else talks on the internal Docker network. Passwords use scrypt; cookies are HttpOnly; SQL is parameterized.
+
+## Results
+
+**Stress test on Jetstream2: 300 posts sent at once** (Performance Monitor → Run stress test, autoscaling OFF, then ON):
+
+| | Autoscaling OFF (1 copy each) | Autoscaling ON (up to 4 copies) |
+|---|---|---|
+| All 300 results back | 23.7 s | **9.5 s** (2.5× faster) |
+| Slowest 5% of posts waited | 20.9 s | **7.4 s** |
+| Posts that waited more than 6 s | 75% | **33%** |
+
+![Without vs with autoscaling](docs/autoscale-compare-jetstream.png)
+
+**Model quality on public test sets** (full test sets, no threshold tuning on test data):
+
+| Model | Test set | Score |
+|---|---|---|
+| Emotion (28 labels) | GoEmotions test, 5,427 posts | Micro-F1 58.8% · Macro-F1 45.2% |
+| Sentiment (3 classes) | TweetEval test, 12,284 tweets | Accuracy 72.2% · Macro-F1 72.4% |
+
+## Team and contributions
+
+| Member | Contributions |
+|---|---|
+| **Zejun (Derry) Xu** | System architecture and backend (FastAPI, PostgreSQL schema and migrations, job queue and workers); integration of the emotion and sentiment models; evaluation pipeline and Evaluation page; Admin Dashboard and emotion-label editing; Performance Monitor and stress tests; autoscaling of model workers; topic summaries with Qwen; Docker Compose setup and Jetstream2 deployment with HTTPS; tests and documentation |
+| **Sheryll Liu** | The Hoya Wall front-end redesign (brick-wall look, category posters, navigation); comment date filters; anonymous posting; Digital Red Square event invitations |
+| **Peipei Ji** | User brief: target users, what the app can and cannot do, testing guide and feedback request |
+
+## Repository layout
+
+| Path | What is in it |
+|---|---|
+| `backend/app/` | FastAPI app, workers, autoscaler, migrations (`*.sql`), CLI for evaluations and benchmarks |
+| `backend/tests/` | Backend tests (run in Docker) |
+| `frontend/src/` | React pages: forum, Admin Dashboard, Evaluation, Performance Monitor |
+| `experiments/cardiff-cpu/` | Sentiment model service and its stand-alone CPU trial |
+| `compose*.yaml` | Base stack and overlays: Jetstream sizing, HTTPS, summaries, autoscaling |
+| `scripts/` | `setup.sh` (start or update), `autoscale-demo.py` (stress test from a terminal) |
+| `docs/` | Architecture diagrams, validation reports, model sources |
+
+The sections below are the full reference: product details, local setup, APIs, models, evaluation and operations.
 
 ## Product
 
@@ -72,20 +145,11 @@ Migration 10 adds a separate invitations table. Invitations do not create commen
 
 ## Services and data flow
 
-```mermaid
-flowchart LR
-  Browser[Campus Forum] --> TLS[Cloud HTTPS / Caddy]
-  TLS --> Web[Nginx / React]
-  Web --> API[FastAPI]
-  API --> DB[(PostgreSQL)]
-  Emotion[Singleton emotion worker / ONNX CPU] --> DB
-  SentimentWorker[Singleton sentiment queue worker] --> DB
-  SentimentWorker --> Sentiment[Resident PyTorch CPU service]
-```
+See the [technical architecture diagram](docs/architecture/technical.png) above.
 
 A submission transaction inserts the post and both durable jobs, then returns HTTP 202. Independent workers atomically claim jobs with `FOR UPDATE SKIP LOCKED`. Each model has its own pending/processing/completed/failed state, bounded retries, and history. One model failing does not discard the post or overwrite the other output. Expired leases recover interrupted jobs; automatic attempts are capped at three before manual retry. Emotion leases last five minutes, sentiment leases three minutes.
 
-Each model stays resident in one process. PostgreSQL advisory locks prevent accidental duplicate workers; dedicated lock connections are not pooled. API and queue transactions use bounded per-process connection pools. Models are not downloaded or loaded per request. Frontend polling is every three seconds; worker idle polling is 50 ms. Request origins are checked; cookies are HttpOnly/SameSite=Lax; SQL is parameterized and React escapes displayed text.
+Each model stays resident in its process. The emotion worker holding a PostgreSQL advisory lock is the primary; extra replicas (with autoscaling) only take post jobs. Dedicated lock connections are not pooled. API and queue transactions use bounded per-process connection pools. Models are not downloaded or loaded per request. Frontend polling is every three seconds; worker idle polling is 50 ms. Request origins are checked; cookies are HttpOnly/SameSite=Lax; SQL is parameterized and React escapes displayed text.
 
 Migration 1 creates the original schema; migration 2 adds independent sentiment jobs/results and backfills existing posts; migration 3 updates the three boards to English forum content. Existing board IDs, posts, model scores, timestamps, and reviews are preserved. The unused historical favorites table is retained for data compatibility but has no active API or UI. Never rewrite an applied migration to upgrade an existing database.
 
@@ -234,7 +298,7 @@ python3 scripts/autoscale-demo.py --url https://<host> --baseline --clear
 python3 scripts/autoscale-demo.py --url https://<host> --clear
 ```
 
-Local rehearsal (Apple M-series laptop, maximum 2 replicas each, 300 posts): without autoscaling, all results came back in 10.0 s, p95 8.3 s, and 99 posts were red. With autoscaling: 6.9 s, p95 5.5 s, 0 red, 0 failures. Jetstream uses up to 4 replicas and has slower CPUs, so its numbers will differ.
+Local rehearsal (Apple M-series laptop, maximum 2 replicas each, 300 posts): without autoscaling, all results came back in 10.0 s, p95 8.3 s, and 99 posts were red. With autoscaling: 6.9 s, p95 5.5 s, 0 red, 0 failures. On Jetstream2 (up to 4 replicas each): 23.7 s → 9.5 s, p95 20.9 s → 7.4 s, red 75% → 33% (see Results at the top).
 
 To turn it off, remove `compose.autoscale.yaml` from `COMPOSE_FILE` and run `docker compose up -d --remove-orphans`. Migration 8 only adds tables and columns.
 
