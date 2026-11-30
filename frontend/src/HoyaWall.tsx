@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "./hoya-wall.css";
+import { RedSquare } from "./RedSquare";
 export type WallCategory = "All" | "Campus" | "Free Food" | "Activities" | "Academics";
 type Board = { id: string; title: string; description: string; category: string; comment_count: number };
 type Post = { id: string; event_id: string; event_title: string; username: string; text: string; created_at: string; is_anonymous: boolean };
@@ -16,17 +17,10 @@ const categories = [
   { category: "Activities", title: "Activities", headline: <>GOT<br />PLANS?</>, copy: "Find campus events, club meetups, and something to do beyond your usual routine.", aside: "Your group chat needs a plan.", icon: "✦" },
   { category: "Academics", title: "Academics & Beyond", headline: <>WHAT’S<br />NEXT?</>, copy: "Explore courses, short-term study abroad programs, academic events, and advice from fellow Hoyas.", aside: "Before you register, ask a Hoya.", icon: "↗" },
 ] as const;
-export function PosterPreview() {
-  return <div className="poster-preview" aria-label="A little preview of the wall">
-    <div className="preview-flyer preview-food"><span>FREE FOOD RADAR</span><strong>GOOD FOOD.<br />ZERO<br />DOLLARS.</strong><div className="pizza-doodle" aria-hidden="true">△<i>• •<br /> •</i></div><small>Big appetite. Student budget.</small><div className="mini-tears">TAKE A BITE · TAKE A BITE</div></div>
-    <div className="preview-flyer preview-plans"><span>ACTIVITIES / ON THE HILLTOP</span><strong>GOT<br />PLANS?</strong><div className="star-doodle" aria-hidden="true">✳</div><small>Something beyond your usual routine.</small></div>
-    <div className="preview-flyer preview-next"><span>ACADEMICS & BEYOND</span><strong>WHAT’S<br />NEXT?</strong><small>A little curiosity goes a long way. ↗</small></div>
-    <span className="sticky sticky-saxa">Hoya Saxa!</span><span className="sticky sticky-walk">Worth the walk?</span><span className="sticky sticky-friend">Bring a friend.</span>
-  </div>;
-}
-
-
-export function HoyaWall({ boards, category, setCategory, onDiscuss }: {
+export function HoyaWall({ boards, category, setCategory, onDiscuss, user, composeRequested, onComposeHandled, forumOnly = false }: {
+  forumOnly?: boolean;
+  composeRequested: boolean; onComposeHandled: () => void;
+  user: { id: string; role: "admin" | "student" };
   boards: Board[]; category: WallCategory; setCategory: (value: WallCategory) => void; onDiscuss: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -43,6 +37,7 @@ export function HoyaWall({ boards, category, setCategory, onDiscuss }: {
   const boardIds = boards.filter(b => category === "All" || boardCategory(b) === category).map(b => b.id).sort().join(",");
   function reset() { setQuery(""); setMode("latest"); setFrom(""); setThrough(""); setPage(1); }
   useEffect(() => {
+    if (!forumOnly) return;
     const controller = new AbortController();
     if (invalid || !boardIds) { setPosts([]); setTotal(0); setLoading(false); return; }
     const params = new URLSearchParams({ page: String(page), page_size: "12", event_ids: boardIds });
@@ -59,17 +54,17 @@ export function HoyaWall({ boards, category, setCategory, onDiscuss }: {
       if (!controller.signal.aborted) setError(e.message);
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [boardIds, page, query, mode, from, through, invalid]);
-  return <div className="hoya-home">
-    <section className="wall-hero">
-      <div className="wall-hero-copy"><span className="wall-kicker">GEORGETOWN’S STUDENT POSTER WALL</span>
-        <h1>Big things happening.<br /><em>Right around<br className="hero-soft-break" /> the Hilltop.</em></h1>
-        <p>Find free food, campus plans, and your next academic adventure—all on one wall.</p>
-        <div className="wall-hero-actions"><button className="wall-button" onClick={() => document.getElementById("forum-boards")?.scrollIntoView({ behavior: "smooth" })}>Explore the wall ↗</button></div>
-        <span className="hero-footnote">Pinned by Hoyas. For Hoyas. <span aria-hidden="true">〰</span></span>
-      </div><PosterPreview />
-    </section>
-
+  }, [forumOnly, boardIds, page, query, mode, from, through, invalid]);
+  if (!forumOnly) return <div className="hoya-home"><RedSquare user={user} composeRequested={composeRequested} onComposeHandled={onComposeHandled} intro={
+      <div className="wall-hero-copy"><span className="wall-kicker">GEORGETOWN’S STUDENT COMMUNITY</span>
+        <h1>Your voice. Your campus.<br /><em>Good conversations start here.</em></h1>
+        <p>Share your campus experiences, make your voice heard, and find your next Hoya gathering.</p>
+        <p className="hero-forum-note">AI-assisted sentiment and emotion insights for campus feedback.</p>
+        <span className="hero-footnote">By Hoyas. For Hoyas. <span aria-hidden="true">〰</span></span>
+      </div>
+    } /></div>;
+  return <div className="hoya-home forum-home">
+    <div className="forum-intro"><h1>Campus conversations</h1><p>Share campus experiences and feedback. Choose a topic to comment, anonymously if you prefer.</p><p>AI provides sentiment and emotion insights on comments. Activity invitations are separate and are not analyzed.</p></div>
     <section className="wall-board" id="forum-boards" aria-label="Campus discussions">
       <div className="wall-tools">
         <div className="wall-filters" aria-label="Filter discussions">{(["All", "Campus", "Free Food", "Activities", "Academics"] as const).map(c => <button key={c} aria-pressed={category === c} onClick={() => {setCategory(c); setPage(1);}}>{c}</button>)}</div>

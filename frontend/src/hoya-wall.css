@@ -343,3 +343,48 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .wall-comment-text { white-space: pre-wrap; }
 .wall-flyer time { font-size: 12px; color: var(--muted); }
 .wall-board { padding-bottom: 48px; }
+
+.red-square { min-width: 0; }
+.red-square-heading { color: #fffcf5; padding: 0 16px; }
+.red-square-heading .wall-kicker { color: #f4dfb0; }
+.red-square-heading p { font-size: 14px; margin-top: 6px; }
+.digital-posters { margin-top: 10px; }
+.digital-flyer { text-align: left; border: 0; cursor: pointer; overflow-wrap: anywhere; transition: box-shadow .2s; }
+.digital-flyer:hover, .digital-flyer:focus-visible { box-shadow: 4px 10px 20px #29262266; outline: 3px solid #e8cb79; outline-offset: 5px; z-index: 6; }
+.digital-flyer strong { font-size: clamp(22px, 2.5vw, 36px); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.digital-flyer small { margin-top: 10px; font-size: 12px; line-height: 1.5; }
+.digital-flyer .digital-flyer-by { display: block; margin-top: 16px; font-size: 10px; }
+.red-square-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.red-square > .red-square-actions .wall-button-outline { color: #fffcf5; border-color: #e1c6ac; }
+.red-square > .red-square-actions .wall-button-outline:hover { color: #78382c; }
+.red-square-empty { position: relative; top: 65px; margin: 0 28px; background: #fffcf5; color: #78382c; padding: 30px; transform: rotate(-2deg); box-shadow: 2px 7px 10px #29262227; }
+.red-square-empty > span { font-size: 11px; letter-spacing: .1em; }
+.red-square-empty > strong { display: block; font-family: Impact, sans-serif; font-size: 44px; line-height: 1; margin: 18px 0; }
+.red-square-empty p { margin-bottom: 20px; }
+.red-square-status { padding: 90px 24px; color: #fffcf5; }
+.invitation-form { display: grid; gap: 16px; margin-top: 20px; }
+.invitation-form label { display: grid; gap: 6px; font-size: 14px; }
+.invitation-form input, .invitation-form select, .invitation-form textarea { width: 100%; min-width: 0; }
+.invitation-description { white-space: pre-wrap; line-height: 1.7; margin: 20px 0; }
+.invitation-detail > a { display: inline-block; margin-top: 20px; }
+.invitation-list { display: grid; gap: 14px; margin-top: 20px; }
+.invitation-list-item { display: grid; gap: 8px; text-align: left; padding: 18px; background: #f1e6d4; color: #78382c; border: 1px solid #d6c5aa; }
+.invitation-list-item strong { font-size: 22px; }
+.invitation-dialog { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .digital-flyer strong { font-size: 24px; } .digital-flyer small { font-size: 11px; } .red-square-actions .wall-button { padding: 10px 12px; font-size: 13px; } }
+
+.wall-hero-copy .hero-forum-note { font-size: 13px; line-height: 1.6; margin-top: 14px; }
+
+.upcoming-section { padding: 40px max(32px, calc((100vw - 1260px) / 2)) 64px; color: #fffcf5; scroll-margin-top: 24px; }
+.upcoming-heading { margin-bottom: 24px; }
+.upcoming-heading h2 { font-family: Georgia, serif; font-size: 38px; margin-bottom: 12px; }
+.upcoming-heading p { max-width: 740px; line-height: 1.7; }
+.upcoming-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.upcoming-grid .invitation-list-item { min-width: 0; overflow-wrap: anywhere; box-shadow: 2px 5px 8px #29262233; }
+.forum-intro { padding: 40px max(32px, calc((100vw - 1260px) / 2)) 0; color: #fffcf5; }
+.forum-intro h1 { font-family: Georgia, serif; font-size: 38px; margin-bottom: 14px; }
+.forum-intro p { line-height: 1.7; margin-top: 8px; max-width: 800px; }
+.header nav { flex-wrap: wrap; }
+@media (max-width: 820px) { .header nav { flex-wrap: nowrap; } }
+@media (max-width: 1050px) { .upcoming-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .upcoming-grid { grid-template-columns: 1fr; } .upcoming-section { padding: 32px 22px; } .forum-intro { padding: 32px 22px 0; } }

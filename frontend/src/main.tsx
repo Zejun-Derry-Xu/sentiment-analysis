@@ -223,12 +223,13 @@ type Bench = {
     }[];
   };
 };
-type View = "events" | "event" | "mine" | "board" | "evaluation" | "monitor";
+type View = "forum" | "events" | "event" | "mine" | "board" | "evaluation" | "monitor";
 function readRoute(): { view: View; topic: string } {
   const path = window.location.hash.slice(1);
   const topic = /^\/boards\/([a-zA-Z0-9-]+)$/.exec(path)?.[1];
   if (topic) return { view: "event", topic };
   const views: Record<string, View> = {
+    "/forum": "forum",
     "/mine": "mine",
     "/evaluation": "evaluation",
     "/admin": "board",
@@ -732,6 +733,7 @@ function App() {
   const selected = events.find((e) => e.id === route.topic);
   const draftStorageKey =
     user && route.topic ? `campus-draft:${user.id}:${route.topic}` : "";
+  const [invitationComposeRequested, setInvitationComposeRequested] = useState(false);
   const [wallCategory, setWallCategory] = useState<WallCategory>("All");
   const [topicForm, setTopicForm] = useState(false);
   const [topicTitle, setTopicTitle] = useState("");
@@ -855,7 +857,7 @@ function App() {
             setBenches(bb);
             setSentimentEvaluation(se);
           }
-        } else if (view !== "events" && (view !== "event" || selected)) {
+        } else if (!(["events", "forum"].includes(view)) && (view !== "event" || selected)) {
           const q = new URLSearchParams({
             page: String(page),
             page_size: "12",
@@ -932,6 +934,7 @@ function App() {
   function navigate(v: View, topic?: string) {
     const paths = {
       events: "/",
+      forum: "/forum",
       event: "/boards/" + topic,
       mine: "/mine",
       board: "/admin",
@@ -1332,7 +1335,7 @@ function App() {
               Let our words make a difference.
             </h1>
             <p>
-              Share your campus experiences, leave feedback, and join student conversations.
+              Share your campus experiences, make your voice heard, and find your next Hoya gathering.
             </p>
           </div>
         </section>
@@ -1435,7 +1438,8 @@ function App() {
           <span>THE HOYA WALL</span>
         </a>
         <div className="header-actions">
-          <button className="header-post" onClick={() => navigate("events")}>Leave a comment +</button>
+          {view !== "events" && <button className="header-post" onClick={() => {navigate("forum"); setTimeout(() => document.getElementById("forum-boards")?.scrollIntoView({behavior: "smooth"}), 0);}}>Leave a comment +</button>}
+          {view === "events" && <button className="header-post" onClick={() => setInvitationComposeRequested(true)}>Post an invitation +</button>}
           <details className="account-menu">
             <summary aria-label="Account menu">{Array.from(user.username)[0]?.toUpperCase()}</summary>
         <div className="user">
@@ -1469,11 +1473,13 @@ function App() {
         </div>
         </div>
         <nav aria-label="Main navigation">
-          {(["Campus", "Free Food", "Activities", "Academics"] as const).map(c => <button key={c} className={view === "events" && wallCategory === c ? "active" : ""} onClick={() => { setWallCategory(c); navigate("events"); setTimeout(() => document.getElementById("forum-boards")?.scrollIntoView({ behavior: "smooth" }), 0); }}>{c}</button>)}
+          <button className={view === "forum" || view === "event" ? "active" : ""} onClick={() => navigate("forum")}>Join the Conversation</button>
+          <button className={view === "events" ? "active" : ""} onClick={() => {navigate("events"); setTimeout(() => document.getElementById("upcoming-events")?.scrollIntoView({behavior: "smooth"}), 0);}}>Explore Upcoming Events</button>
+          {(view === "forum" || view === "event") && (["Campus", "Free Food", "Activities", "Academics"] as const).map(c => <button key={c} className={view === "forum" && wallCategory === c ? "active" : ""} onClick={() => { setWallCategory(c); navigate("forum"); }}>{c}</button>)}
           <button className={"nav-evaluation" + (view === "evaluation" ? " active" : "")} onClick={() => navigate('evaluation')}>Evaluation</button>
         </nav>
       </header>
-      <main className={"container" + (view === "events" ? " wall-container" : "")}>
+      <main className={"container" + (["events", "forum"].includes(view) ? " wall-container" : "")}>
         {error && (
           <div className="error global-error" role="alert">
             {error}
@@ -1487,12 +1493,12 @@ function App() {
         ) : view === "event" && !selected ? (
           <div className="page-heading">
             <h1>{eventsLoaded ? "Topic not found" : "Loading topic…"}</h1>
-            <button className="text-button" onClick={() => navigate("events")}>
+            <button className="text-button" onClick={() => navigate("forum")}>
               Back to forum
             </button>
           </div>
-        ) : view === "events" ? (
-          <HoyaWall boards={events} category={wallCategory} setCategory={setWallCategory} onDiscuss={id => navigate("event", id)} />
+        ) : view === "events" || view === "forum" ? (
+          <HoyaWall key={view} forumOnly={view === "forum"} composeRequested={invitationComposeRequested} onComposeHandled={() => setInvitationComposeRequested(false)} user={user} boards={events} category={wallCategory} setCategory={setWallCategory} onDiscuss={id => navigate("event", id)} />
         ) : view === "evaluation" ? (
           <>
             <div className="page-heading">
@@ -1748,7 +1754,7 @@ function App() {
               <>
                 <button
                   className="back text-button"
-                  onClick={() => navigate("events")}
+                  onClick={() => navigate("forum")}
                 >
                   ← Back to forum
                 </button>
@@ -2173,7 +2179,7 @@ function App() {
                 {view !== "event" && (
                   <button
                     className="secondary"
-                    onClick={() => navigate("events")}
+                    onClick={() => navigate("forum")}
                   >
                     Explore the forum ↗
                   </button>

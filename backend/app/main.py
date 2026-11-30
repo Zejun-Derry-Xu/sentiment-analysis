@@ -712,3 +712,7 @@ app.include_router(monitor_routes(admin_user, save_comment))
 app.include_router(autoscale_routes(admin_user))
 app.include_router(summary_routes(session_user))
 app.include_router(summary_monitor_routes(admin_user))
+
+
+from .invitations import routes as invitation_routes
+app.include_router(invitation_routes(session_user))

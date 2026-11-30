@@ -8,7 +8,7 @@ An English campus discussion forum with two independent CPU classifiers: multi-l
 
 Comments can be posted anonymously by selecting **Post anonymously**. Readers see Anonymous instead of an account name, and other accounts do not receive the author ID. Authors still see these comments in their history. Anonymous comments remain linked to accounts in the database; this is display anonymity, not anonymous storage. Migration 9 adds the flag without changing existing comments.
 
-The homepage retains its brick-wall hero and four category posters: Campus, Free Food, Activities, and Academics. Below the category and search controls, Latest lists real comments newest first; Custom date range filters comment publication times using inclusive local dates. Both controls apply across categories. The old Board and Discussion board date selectors and sample announcement cards are removed. Topic buttons open the existing comment composer, including anonymous posting.
+The homepage introduces the two uses of the platform: campus feedback and student invitations. The beige navigation opens Join the Conversation at `#/forum`, or scrolls Explore Upcoming Events to the homepage event list. The forum retains the brick-wall design and four category posters: Campus, Free Food, Activities, and Academics. Latest and Custom date range filter real comment publication times across categories. The homepage has Post an invitation; the forum has Leave a comment.
 
 Four discussion boards: **Campus**, **Halloween Haunted House**, **Campus Food**, and **DSAN Feedback**.
 
@@ -51,6 +51,12 @@ docker compose --profile tools run --rm cli python -m app.cli seed-accounts
 ```
 
 This creates `admin`, `student1`, and `student2` with initial password `123456`. Set `DEMO_ADMIN_PASSWORD` before the first provisioning to use a different administrator password. Running the command again preserves existing credentials. Password hashes use scrypt and an independent random salt.
+
+## Digital Red Square
+
+The homepage hero's right side is a live invitation wall inspired by paper posters on Red Square. Students and admins can post activity, social, club, academic, and other invitations with a title, description, local date/time, location, and optional HTTP(S) RSVP link. The three most recently published invitations for events that have not started appear as taped paper posters. Explore Upcoming Events scrolls to the paginated list below the homepage hero, without opening another page. Past events are excluded from that list by the server. Posters show the publisher's account name. Authors can remove their own invitations and admins can remove any invitation. Past start times are labeled in details.
+
+Migration 10 adds a separate invitations table. Invitations do not create comment topics or classifier jobs and do not change the four discussion categories or comment date filters. Back up the database before upgrading, then run `sh scripts/setup.sh` to rebuild the frontend and API and apply migrations.
 
 ## Demo flow
 

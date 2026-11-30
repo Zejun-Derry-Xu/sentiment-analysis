@@ -103,6 +103,10 @@ def initialize():
             c.execute("ALTER TABLE comments ADD COLUMN is_anonymous boolean NOT NULL DEFAULT false")
             c.execute("INSERT INTO schema_migrations(version) VALUES (9)")
 
+        if not c.execute("SELECT 1 FROM schema_migrations WHERE version=10").fetchone():
+            c.execute(Path(__file__).with_name("invitations.sql").read_text())
+            c.execute("INSERT INTO schema_migrations(version) VALUES (10)")
+
 
 def enqueue(c, kind, comment_id=None, payload=None):
     jid = uuid4()
