@@ -4,6 +4,19 @@ A campus discussion forum where every post is read by two AI models: one names t
 
 [Live Jetstream2 demo](https://sentiment-analysis.cis240466.projects.jetstream-cloud.org/) · [Cloud deployment and measurements](docs/jetstream-dual-validation.md) · [Changelog](CHANGELOG.md) · [User brief](USER_BRIEF.md)
 
+*Final project, DML (Georgetown DSAN), Fall 2026. Team: Zejun (Derry) Xu, Sheryll Liu, Peipei Ji.*
+
+## Why we built it
+
+Campus organizers collect a lot of written feedback (on events, food, courses) but rarely have time to read all of it. Our users are Georgetown students and the people who run campus activities. The forum gives students a place to post, and gives organizers a quick view of how people feel about each topic, without anyone reading every post by hand.
+
+The course focus is **deploying** machine learning, not training it. So we took existing open-source models and concentrated on the engineering around them:
+
+- serve them reliably on a shared cloud server, CPU only;
+- keep the website fast even when the models are slow or busy;
+- measure model quality and speed honestly, and
+- make releases repeatable and safe (tests, pull requests, backups).
+
 ## At a glance
 
 | | |
@@ -36,6 +49,13 @@ Key design choices:
 - **Autoscaling with plain Docker Compose.** Compose creates up to 4 copies of each model container. A small autoscaler service reads the queue length every 2 seconds and starts, pauses or resumes those copies through the Docker API. Paused copies keep the model in memory, so waking one takes about a second. A copy is taken out of rotation and allowed to finish its job before it is paused. The emotion worker that holds a PostgreSQL advisory lock is the "primary": it is never paused and also runs evaluations.
 - **Only Caddy is public.** HTTPS on ports 80/443; everything else talks on the internal Docker network. Passwords use scrypt; cookies are HttpOnly; SQL is parameterized.
 
+## Try it
+
+1. Open the [live demo](https://sentiment-analysis.cis240466.projects.jetstream-cloud.org/), register an account, pick a topic and write an English post. The emoji sticker and the positive / neutral / negative label appear a few seconds later.
+2. Try a few different posts: clearly happy, clearly angry, neutral, mixed.
+3. With an admin account, open **Admin Dashboard** (mood per topic, fix labels), **Evaluation** (scores on public test sets) and **Performance Monitor** (click **Run stress test (300 posts)** and watch the autoscaler add copies).
+4. To run it on your own machine, see [Local startup](#local-startup) below. Docker is the only requirement.
+
 ## Results
 
 **Stress test on Jetstream2: 300 posts sent at once** (Performance Monitor → Run stress test, autoscaling OFF, then ON):
@@ -55,13 +75,23 @@ Key design choices:
 | Emotion (28 labels) | GoEmotions test, 5,427 posts | Micro-F1 58.8% · Macro-F1 45.2% |
 | Sentiment (3 classes) | TweetEval test, 12,284 tweets | Accuracy 72.2% · Macro-F1 72.4% |
 
+## Limitations and responsible use
+
+- The models only understand **English**. They were trained on Reddit comments and tweets, not on Georgetown posts, so campus slang, sarcasm and rare emotions are often misread (see the per-label scores on the Evaluation page).
+- Results describe the **text**, not a person's mental state. They are never used to remove posts or ban users.
+- Human corrections are stored next to the model output; they do not overwrite it and are not used to retrain the models.
+- Topic summaries come from a small language model and can be wrong; the page shows how many posts each summary covers.
+- Everything runs on one VM. Autoscaling adds model copies on that VM; it does not add machines.
+
 ## Team and contributions
 
-| Member | Contributions |
+Drafted from the Git history; to be confirmed by the team.
+
+| Member | Main contributions |
 |---|---|
-| **Zejun (Derry) Xu** | System architecture and backend (FastAPI, PostgreSQL schema and migrations, job queue and workers); integration of the emotion and sentiment models; evaluation pipeline and Evaluation page; Admin Dashboard and emotion-label editing; Performance Monitor and stress tests; autoscaling of model workers; topic summaries with Qwen; Docker Compose setup and Jetstream2 deployment with HTTPS; tests and documentation |
-| **Sheryll Liu** | The Hoya Wall front-end redesign (brick-wall look, category posters, navigation); comment date filters; anonymous posting; Digital Red Square event invitations |
-| **Peipei Ji** | User brief: target users, what the app can and cannot do, testing guide and feedback request |
+| **Zejun (Derry) Xu** | Core system and backend: architecture, FastAPI service, PostgreSQL schema and job queue, background workers, model integration (emotion, sentiment, Qwen summaries), evaluation pipeline, Admin Dashboard and Performance Monitor, stress tests and autoscaling, Docker Compose, Jetstream2 deployment with HTTPS, automated tests |
+| **Sheryll Liu** | Feature design and look of the site: The Hoya Wall redesign (brick-wall style, category posters, navigation), comment date filters, anonymous posting, Digital Red Square event invitations |
+| **Peipei Ji** | Product and feature design: target users, what the app should and should not do, the user brief, testing guide and feedback process |
 
 ## Repository layout
 
