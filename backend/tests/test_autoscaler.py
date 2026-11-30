@@ -199,3 +199,19 @@ def test_reconcile_drains_both_sentiment_services_and_spares_primary(monkeypatch
     emotion.active["worker"] = {r["id"] for r in replicas}
     scaler.reconcile(emotion, "worker", replicas, 1, set(), set(), 9)  # primary unknown
     assert scaler.docker.calls == [] and len(emotion.active["worker"]) == 2
+
+
+def test_spare_waits_for_docker_health_before_pausing(monkeypatch):
+    from app import autoscaler as a
+
+    monkeypatch.setattr(a, "WARM", True)
+    scaler = a.Autoscaler.__new__(a.Autoscaler)
+    scaler.docker = FakeDocker()
+    scaler.ready = lambda service, c, helpers: True
+    pool = a.Pool("sentiment", Rule(), ("sentiment", "sentiment-worker"))
+    models = [box("sentiment", 1), {**box("sentiment", 2), "healthy": False}]
+    scaler.reconcile(pool, "sentiment", models, 1, set(), set(), 0)
+    assert not scaler.docker.calls  # healthcheck still "starting": leave it running
+    models[1]["healthy"] = True
+    scaler.reconcile(pool, "sentiment", models, 1, set(), set(), 2)
+    assert scaler.docker.calls == [("sentiment-2", "pause")]

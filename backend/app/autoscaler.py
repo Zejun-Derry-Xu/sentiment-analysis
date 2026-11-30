@@ -109,6 +109,9 @@ class Docker:
                         "host": row["Id"][:12],
                         "name": row["Names"][0].lstrip("/"),
                         "state": row["State"],
+                        # Compose waits for "(healthy)" on `up`; a replica paused while its
+                        # healthcheck still says "starting" makes `up` report a failure.
+                        "healthy": "(health" not in row.get("Status", "") or "(healthy)" in row["Status"],
                         "number": int(row["Labels"].get("com.docker.compose.container-number", 0)),
                     }
                 )
@@ -267,6 +270,7 @@ class Autoscaler:
                 and c["id"] not in active
                 and c["id"] not in pool.draining
                 and c["id"] not in primary
+                and c.get("healthy", True)
                 and (not WARM or self.ready(service, c, helpers))
                 and len(active) >= desired
             ):
