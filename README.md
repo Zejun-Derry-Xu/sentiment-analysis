@@ -6,6 +6,10 @@ An English campus discussion forum with two independent CPU classifiers: multi-l
 
 ## Product
 
+Comments can be posted anonymously by selecting **Post anonymously**. Readers see Anonymous instead of an account name, and other accounts do not receive the author ID. Authors still see these comments in their history. Anonymous comments remain linked to accounts in the database; this is display anonymity, not anonymous storage. Migration 9 adds the flag without changing existing comments.
+
+The homepage retains its brick-wall hero and four category posters: Campus, Free Food, Activities, and Academics. Below the category and search controls, Latest lists real comments newest first; Custom date range filters comment publication times using inclusive local dates. Both controls apply across categories. The old Board and Discussion board date selectors and sample announcement cards are removed. Topic buttons open the existing comment composer, including anonymous posting.
+
 Four discussion boards: **Campus**, **Halloween Haunted House**, **Campus Food**, and **DSAN Feedback**.
 
 Register a username and password or sign in with a provisioned demo account. Browse topics, publish English posts, and check **My Posts**. The same account retains its history after signing in again, including from another browser. Admins have **Admin Dashboard** and **Performance Monitor** links in the header.

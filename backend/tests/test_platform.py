@@ -387,3 +387,45 @@ def test_published_fixed_128_padding_and_truncation_are_overridden(tmp_path):
     long = configured.encode(" ".join(["hello"] * 600))
     assert len(long.ids) == 512 and long.ids[-1] == 3
     assert len(unbounded.encode(" ".join(["hello"] * 600)).ids) == 602
+
+
+def test_anonymous_comment_privacy_and_history(client):
+    key = str(uuid4())
+    body = {"event_id": "campus-community", "text": "The study spaces are helpful.",
+            "idempotency_key": key, "is_anonymous": True}
+    response = client.post("/api/comments", json=body)
+    assert response.status_code == 202
+    own = response.json()
+    assert own["username"] == "Anonymous"
+    assert own["user_id"] == client.get("/api/session").json()["id"]
+    assert own["id"] in [x["id"] for x in client.get("/api/comments?mine=true").json()["items"]]
+    assert client.post("/api/comments", json=body).json()["id"] == own["id"]
+    assert client.post("/api/comments", json={**body, "is_anonymous": False}).status_code == 409
+    with TestClient(app) as reader:
+        assert reader.post("/api/register", json={"username": "Reader", "password": "123456"}).status_code == 201
+        for item in [reader.get(f"/api/comments/{own['id']}").json(),
+                     reader.get("/api/comments").json()["items"][0]]:
+            assert item["username"] == "Anonymous"
+            assert item["user_id"] is None
+            assert item["is_anonymous"] is True
+    with connect() as c:
+        stored = c.execute("SELECT user_id,is_anonymous FROM comments WHERE id=%s", (own["id"],)).fetchone()
+    assert str(stored["user_id"]) == own["user_id"]
+    assert stored["is_anonymous"] is True
+
+
+def test_home_comment_filters_use_post_dates(client):
+    old = client.post("/api/comments", json={"event_id": "campus-community", "text": "A quiet study space.", "idempotency_key": str(uuid4())}).json()
+    new = client.post("/api/comments", json={"event_id": "campus-makers", "text": "Great food options.", "idempotency_key": str(uuid4())}).json()
+    with connect() as c:
+        c.execute("UPDATE comments SET created_at='2026-01-01T12:00:00Z' WHERE id=%s", (old["id"],))
+        c.execute("UPDATE comments SET created_at='2026-02-01T12:00:00Z' WHERE id=%s", (new["id"],))
+    result = client.get("/api/comments", params={"event_ids": "campus-community,campus-makers"}).json()
+    assert [item["id"] for item in result["items"]] == [new["id"], old["id"]]
+    for board, expected in [("campus-community", old), ("campus-makers", new)]:
+        result = client.get("/api/comments", params={"event_ids": board}).json()
+        assert [item["id"] for item in result["items"]] == [expected["id"]]
+    result = client.get("/api/comments", params={"event_ids": "campus-community,campus-makers", "after": "2026-02-01T00:00:00Z", "before": "2026-02-01T23:59:59.999Z"}).json()
+    assert [item["id"] for item in result["items"]] == [new["id"]]
+    result = client.get("/api/comments", params={"search": "quiet"}).json()
+    assert [item["id"] for item in result["items"]] == [old["id"]]

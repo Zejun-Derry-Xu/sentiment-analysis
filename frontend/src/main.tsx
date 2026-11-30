@@ -100,7 +100,8 @@ type Correction = {
   created_at: string;
 };
 type Note = {
-  user_id: string;
+  user_id: string | null;
+  is_anonymous: boolean;
   id: string;
   event_id: string;
   event_title: string;
@@ -732,9 +733,6 @@ function App() {
   const draftStorageKey =
     user && route.topic ? `campus-draft:${user.id}:${route.topic}` : "";
   const [wallCategory, setWallCategory] = useState<WallCategory>("All");
-  const [flyerForm, setFlyerForm] = useState(false);
-  const flyerDialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { if (flyerForm) flyerDialog.current?.showModal(); }, [flyerForm]);
   const [topicForm, setTopicForm] = useState(false);
   const [topicTitle, setTopicTitle] = useState("");
   const [topicDescription, setTopicDescription] = useState("");
@@ -992,6 +990,7 @@ function App() {
       return false;
     }
   }
+  const [isAnonymous, setIsAnonymous] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!selected || sending || !hasVisibleText(text) || hasCjk) return;
@@ -1005,6 +1004,7 @@ function App() {
           event_id: selected.id,
           text,
           idempotency_key: submittedKey,
+          is_anonymous: isAnonymous,
         }),
       });
       setRevision((x) => x + 1);
@@ -1037,8 +1037,6 @@ function App() {
       })
     ) {
       setTopicForm(false);
-      setFlyerForm(false);
-      flyerDialog.current?.close();
       setTopicTitle("");
       setTopicDescription("");
       setNotice("Topic published.");
@@ -1334,7 +1332,7 @@ function App() {
               Let our words make a difference.
             </h1>
             <p>
-              Find free food, campus plans, and your next academic adventure—all on one wall.
+              Share your campus experiences, leave feedback, and join student conversations.
             </p>
           </div>
         </section>
@@ -1437,7 +1435,7 @@ function App() {
           <span>THE HOYA WALL</span>
         </a>
         <div className="header-actions">
-          <button className="header-post" onClick={() => setFlyerForm(true)}>Post a flyer +</button>
+          <button className="header-post" onClick={() => navigate("events")}>Leave a comment +</button>
           <details className="account-menu">
             <summary aria-label="Account menu">{Array.from(user.username)[0]?.toUpperCase()}</summary>
         <div className="user">
@@ -1471,7 +1469,7 @@ function App() {
         </div>
         </div>
         <nav aria-label="Main navigation">
-          {([['Campus', 'Campus'], ['Free Food', 'Free Food Radar'], ['Activities', 'Activities'], ['Academics', 'Academics']] as [WallCategory, string][]).map(([c, title]) => <button key={c} className={view === 'events' && wallCategory === c ? 'active' : ''} onClick={() => { setWallCategory(c); navigate('events'); setTimeout(() => document.getElementById('forum-boards')?.scrollIntoView({ behavior: 'smooth' }), 0); }}>{title}</button>)}
+          {(["Campus", "Free Food", "Activities", "Academics"] as const).map(c => <button key={c} className={view === "events" && wallCategory === c ? "active" : ""} onClick={() => { setWallCategory(c); navigate("events"); setTimeout(() => document.getElementById("forum-boards")?.scrollIntoView({ behavior: "smooth" }), 0); }}>{c}</button>)}
           <button className={"nav-evaluation" + (view === "evaluation" ? " active" : "")} onClick={() => navigate('evaluation')}>Evaluation</button>
         </nav>
       </header>
@@ -1758,9 +1756,9 @@ function App() {
                   <div>
                     <span className="eyebrow">{selected.category}</span>
                     <h1>{selected.title}</h1>
-                    <p>{selected.description}</p>
+                    <p>Share your experiences and feedback on this topic.</p>
                     <span className="muted">
-                      {selected.location} · Open discussion
+                      Open discussion
                     </span>
                   </div>
                   <span
@@ -1775,7 +1773,7 @@ function App() {
                 <TopicSummary key={selected.id} topicId={selected.id} />
                 <form className="composer" onSubmit={submit}>
                   <div className="composer-title">
-                    <h3>Start a discussion</h3>
+                    <h3>Leave a comment</h3>
                     <span className="tag">ENGLISH ONLY</span>
                   </div>
                   <textarea
@@ -1791,6 +1789,11 @@ function App() {
                     placeholder="Share an experience, ask a question, or suggest an improvement…"
                     rows={4}
                   />
+                  <label className="anonymous-option">
+                    <input type="checkbox" checked={isAnonymous} disabled={sending} onChange={e => { setIsAnonymous(e.target.checked); draftKey.current = uuid(); }} />
+                    Post anonymously
+                    <small>Your name is hidden from readers. This comment remains in your history and linked to your account in the database.</small>
+                  </label>
                   <div className="composer-bottom">
                     <span
                       id="post-language-help"
@@ -1805,7 +1808,7 @@ function App() {
                       className="primary"
                       disabled={sending || !hasVisibleText(text) || hasCjk}
                     >
-                      {sending ? "Saving…" : "Publish post"} <span>↗</span>
+                      {sending ? "Saving…" : "Post comment"} <span>↗</span>
                     </button>
                   </div>
                   {postError && (
@@ -2210,17 +2213,6 @@ function App() {
         </span>
         <span className="muted">DML · PUBLIC DEMO · 2026</span>
       </footer>
-      <dialog ref={flyerDialog} className="wall-dialog" onClose={() => setFlyerForm(false)} aria-labelledby="post-flyer-title" onClick={e => { if (e.target === e.currentTarget && !creatingTopic) flyerDialog.current?.close(); }}>
-        <button className="wall-dialog-close" disabled={creatingTopic} aria-label="Close post flyer" onClick={() => flyerDialog.current?.close()}>×</button>
-        <span className="wall-kicker">MAKE A LITTLE CAMPUS NOISE</span><h2 id="post-flyer-title">Post a flyer.</h2>
-        {admin ? <form className="topic-create" onSubmit={createTopic}>
-          <p>Start a community discussion. Include verified dates, location, conditions, and your source in the description.</p>
-          <label htmlFor="flyer-title">Title</label><input id="flyer-title" value={topicTitle} maxLength={80} required onChange={e => setTopicTitle(e.target.value)} />
-          <label htmlFor="flyer-description">Description & details</label><textarea id="flyer-description" value={topicDescription} rows={5} maxLength={500} required onChange={e => setTopicDescription(e.target.value)} />
-          {error && <p role="alert">{error}</p>}
-          <button className="wall-button" disabled={creatingTopic}>{creatingTopic ? 'Posting…' : 'Post a flyer +'}</button>
-        </form> : <><p>New flyers are posted by campus admins in this course demo. Have a tip or a question? Share it in an existing discussion.</p><button className="wall-button" onClick={() => { flyerDialog.current?.close(); navigate('events'); setTimeout(() => document.getElementById('forum-boards')?.scrollIntoView({ behavior: 'smooth' }), 0); }}>Find a discussion ↗</button></>}
-      </dialog>
       {notice && (
         <div className="toast" role="status">
           ✓ {notice}

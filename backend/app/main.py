@@ -136,6 +136,7 @@ class NewComment(BaseModel):
     event_id: str = Field(max_length=50)
     text: str = Field(min_length=1, max_length=2000)
     idempotency_key: UUID
+    is_anonymous: bool = False
 
     @field_validator("text")
     @classmethod
@@ -178,11 +179,23 @@ SELECT_COMMENT = """SELECT c.*,u.username,e.title AS event_title,
  FROM comments c JOIN users u ON u.id=c.user_id JOIN events e ON e.id=c.event_id """
 
 
+def present_comment(row, user_id):
+    row = dict(row)
+    if row.get("is_anonymous"):
+        owner_id = row["user_id"]
+        row["username"] = "Anonymous"
+        if owner_id != user_id:
+            row["user_id"] = None
+        if row.get("correction"):
+            row["correction"] = {**row["correction"], "username": "Anonymous editor"}
+    return row
+
+
 def get_comment(c, comment_id, user_id):
     row = c.execute(SELECT_COMMENT + " WHERE c.id=%s", (comment_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Post not found.")
-    return row
+    return present_comment(row, user_id)
 
 
 @app.get("/health")
@@ -352,26 +365,26 @@ def post_comment(
         ).fetchone():
             raise HTTPException(404, "Forum board not found.")
         cid = save_comment(
-            c, body.event_id, user["id"], body.text, body.idempotency_key
+            c, body.event_id, user["id"], body.text, body.idempotency_key, is_anonymous=body.is_anonymous
         )
         return get_comment(c, cid, user["id"])
 
 
-def save_comment(c, event_id, user_id, body_text, key, load_run_id=None):
+def save_comment(c, event_id, user_id, body_text, key, load_run_id=None, is_anonymous=False):
     # ON CONFLICT also handles a simultaneous duplicate browser submission.
     row = c.execute(
-        "INSERT INTO comments(id,event_id,user_id,text,idempotency_key,load_run_id) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT(user_id,idempotency_key) DO NOTHING RETURNING id",
-        (uuid4(), event_id, user_id, body_text, key, load_run_id),
+        "INSERT INTO comments(id,event_id,user_id,text,idempotency_key,load_run_id,is_anonymous) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(user_id,idempotency_key) DO NOTHING RETURNING id",
+        (uuid4(), event_id, user_id, body_text, key, load_run_id, is_anonymous),
     ).fetchone()
     if row:
         enqueue(c, "comment", row["id"])
         enqueue_sentiment(c, row["id"])
     else:
         row = c.execute(
-            "SELECT id,event_id,text FROM comments WHERE user_id=%s AND idempotency_key=%s",
+            "SELECT id,event_id,text,is_anonymous FROM comments WHERE user_id=%s AND idempotency_key=%s",
             (user_id, key),
         ).fetchone()
-        if row["event_id"] != event_id or row["text"] != body_text:
+        if row["event_id"] != event_id or row["text"] != body_text or row["is_anonymous"] != is_anonymous:
             raise HTTPException(
                 409, "This submission key was already used for a different post."
             )
@@ -391,6 +404,8 @@ def add_date_filters(conditions, params, after, before):
 
 @app.get("/api/comments")
 def comments(
+    event_ids: str | None = Query(default=None, max_length=5000),
+    search: str | None = Query(default=None, max_length=2000),
     event_id: str | None = None,
     label: str | None = None,
     sentiment: Literal["negative", "neutral", "positive"] | None = None,
@@ -407,6 +422,13 @@ def comments(
 ):
     conditions = ["NOT e.is_benchmark"]
     params = []
+    if event_ids is not None:
+        conditions.append("c.event_id = ANY(%s)")
+        params.append(event_ids.split(","))
+    if search and search.strip():
+        conditions.append("strpos(lower(c.text || ' ' || e.title), lower(%s)) > 0")
+        params.append(search.strip())
+
     for col, val in [
         ("c.event_id", event_id),
         ("c.status", status),
@@ -449,7 +471,7 @@ def comments(
             + " ORDER BY c.created_at DESC,c.id DESC LIMIT %s OFFSET %s",
             [*params, page_size, (page - 1) * page_size],
         ).fetchall()
-    return {"items": items, "total": total, "page": page, "page_size": page_size}
+    return {"items": [present_comment(row, user["id"]) for row in items], "total": total, "page": page, "page_size": page_size}
 
 
 def scoped_stats(c, after, before, event_id=None):
@@ -553,6 +575,10 @@ def comment_detail(comment_id: UUID, user=Depends(session_user)):
             "SELECT h.*,u.username FROM handling_history h JOIN users u ON u.id=h.user_id WHERE comment_id=%s ORDER BY created_at DESC",
             (comment_id,),
         ).fetchall()
+        if row.get("is_anonymous"):
+            for entry in row["correction_history"]:
+                entry["username"] = "Anonymous editor"
+                entry["user_id"] = None
         row["attempts"] = c.execute(
             "SELECT id,status,started_at,finished_at,error FROM analyses WHERE comment_id=%s ORDER BY started_at",
             (comment_id,),
