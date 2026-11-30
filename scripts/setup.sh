@@ -13,5 +13,10 @@ Path('.env').write_text(
 )
 PY
 fi
+# With compose.autoscale.yaml, spare replicas are paused and `up` cannot start a
+# paused container. Stop the autoscaler so it does not re-pause them, resume them,
+# then `up` restarts the autoscaler. Both commands are no-ops without the overlay.
+docker compose stop autoscaler >/dev/null 2>&1 || true
+docker compose unpause >/dev/null 2>&1 || true
 docker compose up -d --build
 echo 'Campus Notes: http://localhost:5180 (unless APP_PORT was changed). First model download may take a few minutes.'

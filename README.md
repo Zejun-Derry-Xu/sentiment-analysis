@@ -225,6 +225,8 @@ COMPOSE_FILE=compose.yaml:compose.autoscale.yaml EMOTION_MAX=2 SENTIMENT_MAX=2 d
 # Jetstream: append :compose.autoscale.yaml to COMPOSE_FILE in the private .env
 ```
 
+Update a running autoscaled stack with `sh scripts/setup.sh`. A plain `docker compose up` fails with "cannot start a paused container" while spare replicas are paused; the script stops the autoscaler and resumes them first. The autoscaler pauses a spare only after Docker reports it healthy, so `up` does not report a failed dependency.
+
 **Without vs with autoscaling.** On Performance Monitor, turn **Autoscaling** off and click **Run stress test (300 posts)**. When it finishes, turn autoscaling on and run it again. **Compare runs** shows both runs side by side on one scale, with total time, p95 wait, the share of green, yellow and red posts, and peak replicas. Results are kept after **Clear Run**, so a rehearsed comparison can be shown without running it again. The same flow from a terminal:
 
 ```bash
