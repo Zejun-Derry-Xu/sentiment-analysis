@@ -6,9 +6,19 @@ A campus forum that reads the room. Write a post and, a few seconds later, two A
 
 *Final project · DML (Georgetown DSAN) · Fall 2026 · Zejun (Derry) Xu, Sheryll Liu, Peipei Ji*
 
+## 🔑 Demo accounts: just log in and play
+
+| Username | Password | What you can do |
+|---|---|---|
+| **`student1`** | **`123456`** | Post, see emotion stickers and sentiment tags |
+| **`student2`** | **`123456`** | Same as student1, so you can watch two users at once |
+| **`admin`** | **`123456`** | Everything above, plus Admin Dashboard and Performance Monitor (stress test) |
+
+> The forum is shared by everyone using these accounts, so please post fictional content only.
+
 ## 🎮 Try it in a minute
 
-1. Open the link above, register, pick a topic.
+1. Open the link above and log in with one of the accounts (or register your own), then pick a topic.
 2. Post something happy, then something grumpy. Watch the stickers.
 3. Admins: open **Performance Monitor** and hit **Run stress test (300 posts)** to watch the autoscaler at work.
 
