@@ -16,6 +16,8 @@ A campus forum that reads the room. Write a post and, a few seconds later, two A
 
 > The forum is shared by everyone using these accounts, so please post fictional content only.
 
+<sub>☁️ If the site doesn't load, the cloud server is probably paused. Contact the maintainer to switch it on, and you can start playing.</sub>
+
 ## 🎮 Try it in a minute
 
 1. Open the link above and log in with one of the accounts (or register your own), then pick a topic.
