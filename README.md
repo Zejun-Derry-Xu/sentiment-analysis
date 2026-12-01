@@ -57,8 +57,6 @@ A campus forum that reads the room. Write a post and, a few seconds later, two A
 
 ## 🙋 Team
 
-*Drafted from the Git history; to be confirmed by the team.*
-
 | | |
 |---|---|
 | **Zejun (Derry) Xu** | Core system and backend: architecture, FastAPI, database and job queue, workers, model integration, evaluation, dashboards, stress tests and autoscaling, deployment, tests |
