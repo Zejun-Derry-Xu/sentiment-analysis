@@ -1,0 +1,28 @@
+<html><head><style>
+body{margin:0;background:#fff;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#111827}
+.wrap{width:1400px;padding:44px 56px;box-sizing:border-box}
+h1{font-size:40px;margin:0 0 6px}
+.sub{font-size:21px;color:#6B7280;margin:0 0 28px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:26px;border:1.6px solid #D1D5DB;border-radius:16px;overflow:hidden}
+th,td{padding:22px 28px;text-align:left;border-bottom:1.4px solid #E5E7EB}
+tr:last-child td,tr:last-child th{border-bottom:none}
+thead th{background:#F3F4F6;font-size:22px;letter-spacing:1px;color:#4B5563;text-transform:uppercase}
+tbody th{font-weight:600;color:#374151;width:34%}
+td.off{color:#B91C1C}
+td.on{background:#ECFDF7;color:#0F766E;font-weight:700}
+thead th.on{background:#0F766E;color:#fff}
+.tag{display:inline-block;margin-left:12px;padding:3px 12px;border-radius:999px;background:#0F766E;color:#fff;font-size:19px;font-weight:700;vertical-align:middle}
+.note{font-size:19px;color:#6B7280;margin-top:18px}
+td.small{font-size:22px;font-weight:400}
+</style></head><body><div class=wrap>
+<h1>Topic summary: faster by asking for less</h1>
+<p class=sub>Same model (Qwen3.5 4B, CPU) · same server · only the prompt and output length changed</p>
+<table><thead><tr><th></th><th>Before</th><th class=on>After</th></tr></thead>
+<tbody>
+<tr><th>Prompt</th><td class="off small">“Summarize these comments.”<br>(no format or length specified)</td><td class="on small">“1–3 bullets, at most 15 words each.”</td></tr>
+<tr><th>Max output length</th><td class=off>500 tokens</td><td class=on>120 tokens <span style="font-weight:400;font-size:21px">(~40 used)</span></td></tr>
+<tr><th>Time per summary</th><td class=off>~15 s</td><td class=on>~4 s <span class=tag>≈ 3.5× faster</span></td></tr>
+<tr><th>Repeat visit</th><td class=off>regenerated</td><td class=on>~0.1 s <span class=tag>cached</span></td></tr>
+</tbody></table>
+<p class=note>On CPU the model writes one token at a time, so a shorter answer is a faster answer.</p>
+</div></body></html>

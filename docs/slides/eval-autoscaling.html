@@ -1,0 +1,27 @@
+<html><head><style>
+body{margin:0;background:#fff;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#111827}
+.wrap{width:1400px;padding:44px 56px;box-sizing:border-box}
+h1{font-size:40px;margin:0 0 6px}
+.sub{font-size:21px;color:#6B7280;margin:0 0 28px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:26px;border:1.6px solid #D1D5DB;border-radius:16px;overflow:hidden}
+th,td{padding:22px 28px;text-align:left;border-bottom:1.4px solid #E5E7EB}
+tr:last-child td,tr:last-child th{border-bottom:none}
+thead th{background:#F3F4F6;font-size:22px;letter-spacing:1px;color:#4B5563;text-transform:uppercase}
+tbody th{font-weight:600;color:#374151;width:34%}
+td.off{color:#B91C1C}
+td.on{background:#ECFDF7;color:#0F766E;font-weight:700}
+thead th.on{background:#0F766E;color:#fff}
+.tag{display:inline-block;margin-left:12px;padding:3px 12px;border-radius:999px;background:#0F766E;color:#fff;font-size:19px;font-weight:700;vertical-align:middle}
+.note{font-size:19px;color:#6B7280;margin-top:18px}
+td.small{font-size:22px;font-weight:400}
+</style></head><body><div class=wrap>
+<h1>Autoscaling: before vs after</h1>
+<p class=sub>300 posts sent at once · Jetstream2 (16 vCPU) · time until both AI results are back</p>
+<table><thead><tr><th>300 posts at once</th><th>Autoscaling OFF<br><span style="text-transform:none;letter-spacing:0">1 copy of each model</span></th><th class=on>Autoscaling ON<br><span style="text-transform:none;letter-spacing:0">up to 4 copies</span></th></tr></thead>
+<tbody>
+<tr><th>All results back</th><td class=off>23.7 s</td><td class=on>9.5 s <span class=tag>2.5× faster</span></td></tr>
+<tr><th>Slowest 5% waited</th><td class=off>20.9 s</td><td class=on>7.4 s <span class=tag>−65%</span></td></tr>
+<tr><th>Posts waiting over 6 s</th><td class=off>75%</td><td class=on>33%</td></tr>
+</tbody></table>
+<p class=note>Inference is ~0.1 s per post; the delay comes from queueing. More copies drain the queue in parallel.</p>
+</div></body></html>
