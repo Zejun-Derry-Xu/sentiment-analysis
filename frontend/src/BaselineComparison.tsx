@@ -14,7 +14,7 @@ export function BaselineComparison() {
     <section className="distribution-panel baseline-comparison" aria-label="Comparison with a baseline">
       <div className="section-title">
         <div>
-          <span className="eyebrow">OUR MODELS VS A CLASSIC BASELINE</span>
+          <span className="eyebrow">DEPLOYED MODELS VS A CLASSIC BASELINE</span>
           <h2>Better on every metric.</h2>
         </div>
         <span className="tag">Full official test sets</span>
@@ -25,7 +25,7 @@ export function BaselineComparison() {
             <th>Task</th>
             <th>Metric</th>
             <th>TF-IDF + logistic regression</th>
-            <th>Our model</th>
+            <th>Deployed model</th>
             <th>Gain</th>
           </tr>
         </thead>
@@ -42,9 +42,9 @@ export function BaselineComparison() {
         </tbody>
       </table>
       <p className="fineprint muted">
-        TF-IDF only counts which words appear; our RoBERTa models read the whole sentence in context.
+        TF-IDF only counts which words appear; the deployed RoBERTa models read the whole sentence in context.
         The baseline is trained on the official training splits (43,410 and 45,615 examples) with no
-        tuning on test data. Our models are used as published by their authors.
+        tuning on test data. The deployed models are pretrained by their authors and used as published.
       </p>
     </section>
   );

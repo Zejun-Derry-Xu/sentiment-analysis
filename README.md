@@ -59,16 +59,16 @@ A campus forum that reads the room. Write a post and, a few seconds later, two A
 
 ![Without vs with autoscaling](docs/autoscale-compare-jetstream.png)
 
-**Our models vs a classic baseline.** Same full official test sets; the baseline (TF-IDF + logistic regression) is trained on the full official training sets, about 43k and 46k examples.
+**Deployed models vs a classic baseline.** Same full official test sets; the baseline (TF-IDF + logistic regression) is trained on the full official training sets, about 43k and 46k examples.
 
-| Task | Metric | TF-IDF + LR | **Our model** |
+| Task | Metric | TF-IDF + LR | **Deployed model** |
 |---|---|---|---|
 | Emotion, 28 labels · GoEmotions, 5,427 Reddit posts | Micro-F1 | 45.5% | **58.9%** |
 | | Macro-F1 | 28.4% | **45.2%** |
 | Sentiment, 3 classes · TweetEval, 12,284 tweets | Accuracy | 59.2% | **72.2%** |
 | | Macro-F1 | 57.4% | **72.4%** |
 
-Why the gap: TF-IDF only counts which words appear. Our RoBERTa models read the whole sentence in context (word order, phrases like "not bad"), and the biggest gain is on rare emotions (Macro-F1 +17 points). Models: RoBERTa GoEmotions (ONNX) and Cardiff Twitter RoBERTa, used as published by their authors; we did not fine-tune them. Reproduce with [`experiments/baselines/run.py`](experiments/baselines/run.py).
+Why the gap: TF-IDF only counts which words appear. The deployed RoBERTa models read the whole sentence in context (word order, phrases like "not bad"), and the biggest gain is on rare emotions (Macro-F1 +17 points). Models: RoBERTa GoEmotions (ONNX) and Cardiff Twitter RoBERTa, used as published by their authors; we did not fine-tune them. Reproduce with [`experiments/baselines/run.py`](experiments/baselines/run.py).
 
 **Topic summaries** (Qwen3.5 4B): asking for 1–3 short bullets instead of an open summary cut generation from about 15 s to about 4 s; repeat visits are served from cache in about 0.1 s.
 
