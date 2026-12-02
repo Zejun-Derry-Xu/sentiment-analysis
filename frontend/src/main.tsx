@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { BaselineComparison } from "./BaselineComparison";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { TopicSummary } from "./TopicSummary";
@@ -1505,10 +1506,11 @@ function App() {
               <span className="eyebrow">BEHIND THE WALL</span>
               <h1>How our models perform.</h1>
               <div className="evaluation-intro">
-                <p>See how our emotion and sentiment models perform on benchmark test sets.</p>
+                <p>Our emotion and sentiment models compared with a classic TF-IDF baseline, then the full results for each model.</p>
                 <p className="fineprint muted">Emotion: GoEmotions · Sentiment: TweetEval. These benchmarks use different tasks, so scores are not directly comparable. Forum posts and human reviews are excluded; live post distributions do not measure accuracy.</p>
               </div>
             </div>
+            <BaselineComparison />
             <SentimentEvaluationReport report={sentimentEvaluation} />
             <div className="section-title emotion-evaluation-heading">
               <div>
