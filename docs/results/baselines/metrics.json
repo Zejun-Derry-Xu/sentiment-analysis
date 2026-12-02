@@ -1,0 +1,46 @@
+{
+  "emotion": {
+    "dataset": "GoEmotions simplified test (5,427 posts, 28 labels)",
+    "train_rows": 43410,
+    "majority_label": "neutral",
+    "models": {
+      "majority": {
+        "micro_f1": 0.30401497107859815,
+        "macro_f1": 0.017693770050299023,
+        "exact_match": 0.29592776856458447
+      },
+      "tfidf-lr": {
+        "micro_f1": 0.45546236330820683,
+        "macro_f1": 0.2837795295244598,
+        "exact_match": 0.31785516860143725
+      },
+      "deployed: RoBERTa GoEmotions (ONNX)": {
+        "micro_f1": 0.5893146249325418,
+        "macro_f1": 0.45218066792938477,
+        "exact_match": 0.4789017873594988
+      }
+    }
+  },
+  "sentiment": {
+    "dataset": "TweetEval sentiment test (12,284 tweets, 3 classes)",
+    "train_rows": 45615,
+    "majority_label": "neutral",
+    "models": {
+      "majority": {
+        "accuracy": 0.4833116248778899,
+        "macro_f1": 0.217221886833873,
+        "macro_recall": 0.3333333333333333
+      },
+      "tfidf-lr": {
+        "accuracy": 0.5919895799413871,
+        "macro_f1": 0.5736888538727313,
+        "macro_recall": 0.5779920921232097
+      },
+      "deployed: Cardiff Twitter RoBERTa": {
+        "accuracy": 0.7218332790621947,
+        "macro_f1": 0.7240497134269231,
+        "macro_recall": 0.7349497561715372
+      }
+    }
+  }
+}

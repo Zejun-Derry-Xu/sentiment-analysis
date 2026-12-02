@@ -1,0 +1,30 @@
+<html><head><style>
+body{margin:0;background:#fff;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#111827}
+.wrap{width:1400px;padding:44px 56px;box-sizing:border-box}
+h1{font-size:40px;margin:0 0 6px}
+.sub{font-size:21px;color:#6B7280;margin:0 0 28px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:26px;border:1.6px solid #D1D5DB;border-radius:16px;overflow:hidden}
+th,td{padding:22px 28px;text-align:left;border-bottom:1.4px solid #E5E7EB}
+tr:last-child td,tr:last-child th{border-bottom:none}
+thead th{background:#F3F4F6;font-size:22px;letter-spacing:1px;color:#4B5563;text-transform:uppercase}
+tbody th{font-weight:600;color:#374151;width:34%}
+td.off{color:#B91C1C}
+td.on{background:#ECFDF7;color:#0F766E;font-weight:700}
+thead th.on{background:#0F766E;color:#fff}
+.tag{display:inline-block;margin-left:12px;padding:3px 12px;border-radius:999px;background:#0F766E;color:#fff;font-size:19px;font-weight:700;vertical-align:middle}
+.note{font-size:19px;color:#6B7280;margin-top:18px}
+td.small{font-size:22px;font-weight:400}
+td{font-size:25px} td.mid{color:#92400E} .group th{background:#FAFAFA;font-size:20px;letter-spacing:1px;text-transform:uppercase;color:#6B7280;padding:14px 28px}</style></head><body><div class=wrap>
+<h1>Deployed models vs a classic baseline</h1>
+<p class=sub>Same full public test sets · baseline trained on the official train split · no tuning on test data</p>
+<table><thead><tr><th>Metric</th><th>TF-IDF + logistic<br>regression</th><th class=on>Deployed<br>model</th></tr></thead>
+<tbody>
+<tr class=group><th colspan=3>Emotion · GoEmotions test, 5,427 posts, 28 labels</th></tr>
+<tr><th>Micro-F1</th><td class=off>45.5%</td><td class=on>58.9%</td></tr>
+<tr><th>Macro-F1</th><td class=off>28.4%</td><td class=on>45.2%</td></tr>
+<tr class=group><th colspan=3>Sentiment · TweetEval test, 12,284 tweets, 3 classes</th></tr>
+<tr><th>Accuracy</th><td class=off>59.2%</td><td class=on>72.2%</td></tr>
+<tr><th>Macro-F1</th><td class=off>57.4%</td><td class=on>72.4%</td></tr>
+</tbody></table>
+<p class=note>Deployed: RoBERTa GoEmotions (ONNX) and Cardiff Twitter RoBERTa, both pretrained. Macro-F1 weighs every label equally, so it rewards getting rare emotions right.</p>
+</div></body></html>

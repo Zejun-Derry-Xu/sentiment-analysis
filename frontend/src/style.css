@@ -2638,3 +2638,8 @@ td b {
 .autoscale-head button { min-width: 5rem; }
 .compare-table, .compare-table th, .compare-table td { font-size: 1.05rem; background: none; }
 .compare-table td { font-weight: 600; color: var(--ink); }
+.baseline-comparison { margin: 0 0 2rem; }
+.baseline-comparison .compare-table td.baseline-score { color: #b91c1c; font-weight: 500; }
+.baseline-comparison .compare-table td.our-score { color: #0f766e; font-weight: 700; }
+.baseline-comparison .fineprint { margin-top: .8rem; }
+.baseline-comparison .compare-table thead th:nth-child(2) { text-align: left; }
