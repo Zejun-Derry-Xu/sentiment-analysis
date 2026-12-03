@@ -24,8 +24,16 @@ jobs:
       POSTGRES_PASSWORD: ci-only-not-a-secret
     steps:
       - uses: actions/checkout@v4
+      # Docker Hub sometimes times out from CI runners; retry the network steps.
+      - name: Pull Postgres and build the test image (with retries)
+        run: |
+          for i in 1 2 3; do
+            docker compose pull db && docker compose --profile tools build tests && exit 0
+            echo "Attempt $i failed; retrying in 15 s"; sleep 15
+          done
+          exit 1
       - name: Run the pytest suite against a separate *_test database
-        run: docker compose --profile tools run --build --rm tests
+        run: docker compose --profile tools run --rm tests
       - name: Show database logs on failure
         if: failure()
         run: docker compose logs db
@@ -64,7 +72,12 @@ jobs:
       - name: Check the local autoscale stack is valid
         run: docker compose -f compose.yaml -f compose.autoscale.yaml config --quiet
       - name: Build the web and sentiment images that deploy uses
-        run: docker compose build web sentiment
+        run: |
+          for i in 1 2 3; do
+            docker compose build web sentiment && exit 0
+            echo "Attempt $i failed; retrying in 15 s"; sleep 15
+          done
+          exit 1
 
   secrets-guard:
     name: No secrets committed
