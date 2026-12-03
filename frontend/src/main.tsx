@@ -1451,7 +1451,7 @@ function App() {
             </button>
           )}
           {admin && (
-            <button className="text-button" onClick={() => navigate("monitor")}>
+            <button className="admin-switch monitor-switch" onClick={() => navigate("monitor")}>
               Performance Monitor
             </button>
           )}

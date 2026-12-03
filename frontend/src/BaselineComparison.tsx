@@ -7,6 +7,12 @@ const ROWS: [string, string, number, number][] = [
   ["", "Macro-F1", 0.57369, 0.72405],
 ];
 
+// Official splits (sizes from the pinned dataset revisions in docs/results).
+const SPLITS: [string, string, string, string][] = [
+  ["Emotion · GoEmotions (Reddit, 54,263 posts)", "43,410 · 80%", "5,426 · 10%", "5,427 · 10%"],
+  ["Sentiment · TweetEval (Twitter, 59,899 tweets)", "45,615 · 76%", "2,000 · 3%", "12,284 · 21%"],
+];
+
 const pct = (v: number) => (v * 100).toFixed(1) + "%";
 
 export function BaselineComparison() {
@@ -17,7 +23,7 @@ export function BaselineComparison() {
           <span className="eyebrow">DEPLOYED MODELS VS A CLASSIC BASELINE</span>
           <h2>Better on every metric.</h2>
         </div>
-        <span className="tag">Full official test sets</span>
+        <span className="tag">Recorded result · not a live run</span>
       </div>
       <table className="compare-table">
         <thead>
@@ -41,10 +47,32 @@ export function BaselineComparison() {
           ))}
         </tbody>
       </table>
+      <h3 className="split-heading">How the data was split</h3>
+      <table className="compare-table split-table">
+        <thead>
+          <tr>
+            <th>Dataset (official split)</th>
+            <th>Train: TF-IDF learns from this</th>
+            <th>Validation</th>
+            <th>Test: both columns scored here</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SPLITS.map(([name, train, val, test]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{train}</td>
+              <td>{val}</td>
+              <td>{test}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="fineprint muted">
-        TF-IDF only counts which words appear; the deployed RoBERTa models read the whole sentence in context.
-        The baseline is trained on the official training splits (43,410 and 45,615 examples) with no
-        tuning on test data. The deployed models are pretrained by their authors and used as published.
+        The splits come with each dataset, so the test posts are never seen in training, and the deployed models
+        are scored on exactly the same test posts. Validation data is not used. The deployed models are pretrained
+        by their authors and used as published. TF-IDF only counts which words appear; RoBERTa reads the whole
+        sentence in context.
       </p>
     </section>
   );
