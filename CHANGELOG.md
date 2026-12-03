@@ -1,5 +1,13 @@
 # Campus Forum changelog
 
+## 2026-12-03 — Continuous integration
+
+- Add a GitHub Actions workflow (`.github/workflows/ci.yml`) that runs on every pull request and push to main. It has four jobs:
+  - the backend pytest suite in Docker against a separate test database;
+  - the frontend type check and build;
+  - validation of the production and local compose files, plus a build of the web and sentiment images;
+  - a guard that fails if a `.env` file, private key or database dump is committed.
+
 ## 2026-11-29 — Autoscaling classifier workers (optional)
 
 - Add `compose.autoscale.yaml` and an `autoscaler` service. They add or remove emotion workers and sentiment model/worker pairs as the queue grows and shrinks. Spare replicas wait paused, already loaded. The base Compose setup is unchanged.

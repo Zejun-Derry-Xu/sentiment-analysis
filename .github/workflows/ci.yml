@@ -1,0 +1,81 @@
+# Runs on every pull request and every push to main.
+# Same checks as scripts/test.sh, plus image builds, the compose overlays and a secret guard.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend tests (Docker + Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Throwaway password for the CI database only; never a real one.
+      POSTGRES_PASSWORD: ci-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the pytest suite against a separate *_test database
+        run: docker compose --profile tools run --build --rm tests
+      - name: Show database logs on failure
+        if: failure()
+        run: docker compose logs db
+      - name: Clean up
+        if: always()
+        run: docker compose --profile tools down -v
+
+  frontend-build:
+    name: Frontend type check + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  deploy-config:
+    name: Docker images + compose files
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      POSTGRES_PASSWORD: ci-only-not-a-secret
+      PUBLIC_HOST: ci.example.org
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the production compose stack (all overlays) is valid
+        run: >
+          docker compose
+          -f compose.yaml -f compose.jetstream.yaml -f compose.https.yaml
+          -f compose.summary.yaml -f compose.autoscale.yaml
+          config --quiet
+      - name: Check the local autoscale stack is valid
+        run: docker compose -f compose.yaml -f compose.autoscale.yaml config --quiet
+      - name: Build the web and sentiment images that deploy uses
+        run: docker compose build web sentiment
+
+  secrets-guard:
+    name: No secrets committed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject .env files, private keys and database dumps
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env(\..+)?$|\.pem$|\.key$|(^|/)id_(rsa|ed25519|ecdsa)|\.dump$|\.sql\.gz$|\.backup$' | grep -v -E '(^|/)\.env\.example$' || true)
+          if [ -n "$bad" ]; then echo "Files that must not be committed:"; echo "$bad"; exit 1; fi
+          keys=$(git grep -l -E -e '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' || true)
+          if [ -n "$keys" ]; then echo "Private key found in:"; echo "$keys"; exit 1; fi
+          echo "No secrets found."
