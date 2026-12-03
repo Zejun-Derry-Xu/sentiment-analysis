@@ -2643,3 +2643,11 @@ td b {
 .baseline-comparison .compare-table td.our-score { color: #0f766e; font-weight: 700; }
 .baseline-comparison .fineprint { margin-top: .8rem; }
 .baseline-comparison .compare-table thead th:nth-child(2) { text-align: left; }
+.baseline-comparison .split-heading {
+  margin: 28px 0 8px;
+  font-size: 15px;
+}
+.baseline-comparison .split-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

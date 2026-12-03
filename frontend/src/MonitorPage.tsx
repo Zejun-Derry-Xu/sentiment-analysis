@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { BaselineComparison } from "./BaselineComparison";
 import { PerformanceMonitor } from "./PerformanceMonitor";
 import { SummaryMonitor } from "./SummaryMonitor";
 
 export function MonitorPage() {
-  const [view, setView] = useState<"classifiers" | "llm">("classifiers");
+  const [view, setView] = useState<"classifiers" | "llm" | "accuracy">("classifiers");
   return (
     <>
       <div className="page-heading">
@@ -33,6 +34,15 @@ export function MonitorPage() {
         >
           LLM Summary
         </button>
+        <button
+          type="button"
+          className="text-button"
+          aria-pressed={view === "accuracy"}
+          aria-controls="accuracy-baseline"
+          onClick={() => setView("accuracy")}
+        >
+          Model Accuracy
+        </button>
       </div>
       <section
         id="classifier-performance"
@@ -47,6 +57,13 @@ export function MonitorPage() {
         hidden={view !== "llm"}
       >
         <SummaryMonitor />
+      </section>
+      <section
+        id="accuracy-baseline"
+        aria-label="Model accuracy"
+        hidden={view !== "accuracy"}
+      >
+        <BaselineComparison />
       </section>
     </>
   );
